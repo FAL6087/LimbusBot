@@ -1,0 +1,136 @@
+﻿{
+  "runs": [
+    {
+      "seconds": 2391.85,
+      "clicks": 469,
+      "enter": 49,
+      "refresh": 13,
+      "states": {
+        "BATTLE_RUNNING": 1283.54,
+        "SHOP": 244.44,
+        "EVENT": 187.48,
+        "UNKNOWN": 184.99,
+        "MAP": 107.42,
+        "LOADING": 94.65,
+        "THEME_GIFT_CHOICE": 79.73,
+        "BATTLE_PREP": 66.31,
+        "REWARD_CARD": 37.8,
+        "TEAM_SELECT": 22.86,
+        "NODE_PANEL": 19.27,
+        "THEME_PACK": 16.47,
+        "RUN_COMPLETE": 13.9,
+        "POPUP_GIFT_ACQUIRED": 12.05,
+        "EGO_KEYWORD": 6.78,
+        "STAR_BLESSING": 4.7,
+        "EGO_OBSERVE": 2.61,
+        "POPUP_MD_ENTER": 1.57,
+        "LOBBY": 1.42,
+        "POPUP_STAR_CONFIRM": 1.26,
+        "MD_ENTRY": 1.02,
+        "POPUP_LOW_LEVEL": 0.82,
+        "DRIVER_SEAT": 0.74
+      },
+      "movement": {
+        "40": 36.512,
+        "100": 26.223,
+        "180": 21.35
+      },
+      "pause": 19.93,
+      "savings": {
+        "slow": 20.64,
+        "middle": 41.12,
+        "fast": 68.79
+      }
+    },
+    {
+      "seconds": 2492.94,
+      "clicks": 419,
+      "enter": 48,
+      "refresh": 14,
+      "states": {
+        "BATTLE_RUNNING": 1341.07,
+        "SHOP": 228.63,
+        "UNKNOWN": 220.85,
+        "THEME_GIFT_CHOICE": 178.19,
+        "LOADING": 135.98,
+        "MAP": 102.76,
+        "EVENT": 72.97,
+        "BATTLE_PREP": 54.23,
+        "REWARD_CARD": 32.51,
+        "TEAM_SELECT": 31.76,
+        "NODE_PANEL": 26.49,
+        "THEME_PACK": 17.63,
+        "RUN_COMPLETE": 13.34,
+        "POPUP_GIFT_ACQUIRED": 11.79,
+        "EGO_KEYWORD": 6.63,
+        "STAR_BLESSING": 4.57,
+        "MD_ENTRY": 4.37,
+        "EGO_OBSERVE": 2.24,
+        "LOBBY": 2.04,
+        "POPUP_STAR_CONFIRM": 1.53,
+        "POPUP_LOW_LEVEL": 1.4,
+        "POPUP_MD_ENTER": 1.09,
+        "DRIVER_SEAT": 0.75
+      },
+      "movement": {
+        "40": 32.722,
+        "100": 23.897,
+        "180": 19.75
+      },
+      "pause": 17.81,
+      "savings": {
+        "slow": 18.78,
+        "middle": 38.28,
+        "fast": 63.83
+      }
+    },
+    {
+      "seconds": 2384.73,
+      "clicks": 407,
+      "enter": 46,
+      "refresh": 13,
+      "states": {
+        "BATTLE_RUNNING": 1282.99,
+        "SHOP": 228.95,
+        "UNKNOWN": 194.75,
+        "THEME_GIFT_CHOICE": 136.57,
+        "LOADING": 117.69,
+        "MAP": 109.29,
+        "EVENT": 103.13,
+        "BATTLE_PREP": 51.51,
+        "REWARD_CARD": 37.29,
+        "TEAM_SELECT": 28.43,
+        "NODE_PANEL": 24.13,
+        "THEME_PACK": 16.95,
+        "RUN_COMPLETE": 13.82,
+        "POPUP_GIFT_ACQUIRED": 12.76,
+        "EGO_KEYWORD": 6.68,
+        "STAR_BLESSING": 5.01,
+        "MD_ENTRY": 4.46,
+        "LOBBY": 4.0,
+        "EGO_OBSERVE": 2.11,
+        "POPUP_STAR_CONFIRM": 1.35,
+        "DRIVER_SEAT": 1.29,
+        "POPUP_LOW_LEVEL": 0.81,
+        "POPUP_MD_ENTER": 0.79
+      },
+      "movement": {
+        "40": 32.933,
+        "100": 22.614,
+        "180": 18.817
+      },
+      "pause": 17.3,
+      "savings": {
+        "slow": 18.06,
+        "middle": 36.43,
+        "fast": 62.58
+      }
+    }
+  ],
+  "median_ms": {
+    "bright_old": 15.493,
+    "bright_new": 1.502,
+    "ocr_miss": 19.494,
+    "ocr_hit": 0.05
+  }
+}

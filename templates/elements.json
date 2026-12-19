@@ -1,0 +1,7137 @@
+{
+ "base": [
+  1920,
+  1080
+ ],
+ "built": "2026-12-08 03:22",
+ "shots": 370,
+ "state_shots": {
+  "MAP": 82,
+  "TEAM_SELECT": 36,
+  "UNKNOWN": 80,
+  "NODE_PANEL": 12,
+  "POPUP_GIFT_ACQUIRED": 28,
+  "REWARD_CARD": 36,
+  "MD_ENTRY": 6,
+  "SHOP": 34,
+  "LOADING": 3,
+  "BATTLE_PREP": 7,
+  "BATTLE_RUNNING": 2,
+  "POPUP_STAR_CONFIRM": 3,
+  "DRIVER_SEAT": 4,
+  "EGO_KEYWORD": 4,
+  "THEME_PACK": 7,
+  "THEME_OBSERVE": 1,
+  "LOBBY": 3,
+  "THEME_GIFT_CHOICE": 2,
+  "EVENT": 8,
+  "POPUP_LOW_LEVEL": 4,
+  "STAR_BLESSING": 5,
+  "POPUP_MD_ENTER": 3
+ },
+ "elements": {
+  "battle/duote": {
+   "size": [
+    165,
+    65
+   ],
+   "seen": 7,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1724,
+     125
+    ]
+   ],
+   "box": [
+    1700,
+    101,
+    1914,
+    214
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     7,
+     7
+    ]
+   },
+   "min_score": 0.951
+  },
+  "battle/enemy_slot": {
+   "size": [
+    40,
+    40
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1090,
+     375
+    ]
+   ],
+   "box": [
+    1066,
+    351,
+    1154,
+    439
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     1,
+     7
+    ]
+   },
+   "min_score": 1.0
+  },
+  "battle/focus_lens": {
+   "size": [
+    80,
+    80
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     372,
+     812
+    ]
+   ],
+   "box": [
+    348,
+    788,
+    476,
+    916
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     2,
+     7
+    ]
+   },
+   "min_score": 0.983
+  },
+  "battle/p_heir": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 7,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      945,
+      955
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.88
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     1244,
+     952
+    ]
+   ],
+   "box": [
+    1220,
+    928,
+    1321,
+    1023
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.959
+  },
+  "battle/p_hongwon_lord": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 29,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     875,
+     965
+    ],
+    [
+     715,
+     965
+    ],
+    [
+     638,
+     953
+    ],
+    [
+     715,
+     954
+    ]
+   ],
+   "box": [
+    492,
+    928,
+    951,
+    1035
+   ],
+   "screens": {
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "TEAM_SELECT": [
+     7,
+     36
+    ],
+    "MAP": [
+     5,
+     82
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.864
+  },
+  "battle/p_hongwon_ronin": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 29,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     644,
+     966
+    ],
+    [
+     484,
+     966
+    ],
+    [
+     518,
+     953
+    ],
+    [
+     484,
+     955
+    ]
+   ],
+   "box": [
+    460,
+    928,
+    1080,
+    1036
+   ],
+   "screens": {
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "TEAM_SELECT": [
+     7,
+     36
+    ],
+    "MAP": [
+     5,
+     82
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.858
+  },
+  "battle/p_myo_leader": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 29,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     412,
+     966
+    ],
+    [
+     252,
+     966
+    ],
+    [
+     1004,
+     953
+    ],
+    [
+     252,
+     955
+    ]
+   ],
+   "box": [
+    228,
+    928,
+    1080,
+    1036
+   ],
+   "screens": {
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "TEAM_SELECT": [
+     7,
+     36
+    ],
+    "MAP": [
+     5,
+     82
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.873
+  },
+  "battle/p_o_leader": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 9,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     760,
+     953
+    ],
+    [
+     881,
+     952
+    ],
+    [
+     135,
+     954
+    ]
+   ],
+   "box": [
+    111,
+    928,
+    957,
+    1024
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "TEAM_SELECT": [
+     2,
+     36
+    ]
+   },
+   "min_score": 0.854
+  },
+  "battle/p_yu": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 29,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1337,
+     965
+    ],
+    [
+     1124,
+     952
+    ],
+    [
+     1177,
+     965
+    ],
+    [
+     1177,
+     954
+    ]
+   ],
+   "box": [
+    1100,
+    928,
+    1413,
+    1035
+   ],
+   "screens": {
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "TEAM_SELECT": [
+     7,
+     36
+    ],
+    "MAP": [
+     5,
+     82
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.902
+  },
+  "battle/p_yu_leader": {
+   "size": [
+    52,
+    46
+   ],
+   "seen": 19,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     991,
+     965
+    ],
+    [
+     831,
+     965
+    ],
+    [
+     883,
+     953
+    ],
+    [
+     831,
+     954
+    ]
+   ],
+   "box": [
+    737,
+    928,
+    1067,
+    1035
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     7,
+     36
+    ],
+    "MAP": [
+     5,
+     82
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.866
+  },
+  "battle/pigritia": {
+   "size": [
+    150,
+    50
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     915,
+     325
+    ]
+   ],
+   "box": [
+    891,
+    301,
+    1089,
+    399
+   ],
+   "screens": {
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.985
+  },
+  "battle/running_indicator": {
+   "size": [
+    60,
+    60
+   ],
+   "seen": 2,
+   "state_marker": "BATTLE_RUNNING",
+   "fixed": true,
+   "spots": [
+    [
+     1738,
+     42
+    ],
+    [
+     1738,
+     31
+    ]
+   ],
+   "box": [
+    1714,
+    7,
+    1822,
+    126
+   ],
+   "screens": {
+    "BATTLE_RUNNING": [
+     2,
+     2
+    ]
+   },
+   "min_score": 0.999
+  },
+  "battle/turn_1": {
+   "size": [
+    37,
+    42
+   ],
+   "seen": 7,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     88,
+     100
+    ]
+   ],
+   "box": [
+    64,
+    76,
+    149,
+    166
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     7,
+     7
+    ]
+   },
+   "min_score": 0.995
+  },
+  "battle/winrate_button": {
+   "size": [
+    108,
+    47
+   ],
+   "seen": 7,
+   "state_marker": "BATTLE_PREP",
+   "fixed": true,
+   "spots": [
+    [
+     1472,
+     785
+    ]
+   ],
+   "box": [
+    1448,
+    761,
+    1605,
+    857
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     7,
+     7
+    ]
+   },
+   "min_score": 0.984
+  },
+  "battle/winrate_button_any": {
+   "size": [
+    108,
+    47
+   ],
+   "seen": 7,
+   "state_marker": "BATTLE_PREP",
+   "fixed": false,
+   "box": [
+    1448,
+    761,
+    1605,
+    857
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     7,
+     7
+    ]
+   },
+   "min_score": 0.984
+  },
+  "check/label_high": {
+   "size": [
+    42,
+    23
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1252,
+     926
+    ],
+    [
+     410,
+     907
+    ]
+   ],
+   "box": [
+    386,
+    883,
+    1318,
+    973
+   ],
+   "screens": {
+    "UNKNOWN": [
+     1,
+     80
+    ],
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 0.954
+  },
+  "check/label_mid": {
+   "size": [
+    42,
+    25
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     519,
+     924
+    ],
+    [
+     513,
+     905
+    ]
+   ],
+   "box": [
+    489,
+    881,
+    585,
+    973
+   ],
+   "screens": {
+    "UNKNOWN": [
+     1,
+     80
+    ],
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 0.966
+  },
+  "common/back_arrow": {
+   "size": [
+    98,
+    55
+   ],
+   "seen": 39,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     100,
+     39
+    ],
+    [
+     100,
+     50
+    ]
+   ],
+   "box": [
+    69,
+    15,
+    222,
+    129
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     35,
+     36
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ]
+   },
+   "min_score": 0.96
+  },
+  "common/loading": {
+   "size": [
+    197,
+    37
+   ],
+   "seen": 3,
+   "state_marker": "LOADING",
+   "fixed": true,
+   "spots": [
+    [
+     1638,
+     938
+    ]
+   ],
+   "box": [
+    1614,
+    914,
+    1859,
+    999
+   ],
+   "screens": {
+    "LOADING": [
+     3,
+     3
+    ]
+   },
+   "min_score": 0.917
+  },
+  "common/personality_back": {
+   "size": [
+    218,
+    48
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     42,
+     76
+    ]
+   ],
+   "box": [
+    18,
+    52,
+    284,
+    148
+   ],
+   "screens": {
+    "UNKNOWN": [
+     1,
+     80
+    ]
+   },
+   "min_score": 1.0
+  },
+  "cost_digits/0_000617_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 65,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     702,
+     240
+    ],
+    [
+     1410,
+     416
+    ],
+    [
+     1145,
+     900
+    ]
+   ],
+   "box": [
+    678,
+    216,
+    1450,
+    948
+   ],
+   "screens": {
+    "UNKNOWN": [
+     37,
+     80
+    ],
+    "SHOP": [
+     28,
+     34
+    ]
+   },
+   "min_score": 0.856
+  },
+  "cost_digits/0_69.png_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 78,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1507,
+      236
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.88
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     702,
+     240
+    ],
+    [
+     1410,
+     416
+    ],
+    [
+     1412,
+     906
+    ],
+    [
+     1145,
+     900
+    ]
+   ],
+   "box": [
+    678,
+    216,
+    1452,
+    954
+   ],
+   "screens": {
+    "UNKNOWN": [
+     37,
+     80
+    ],
+    "SHOP": [
+     28,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     13,
+     28
+    ]
+   },
+   "min_score": 0.855
+  },
+  "cost_digits/0_price_a": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/0_price_b": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 93,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1821,
+     312
+    ]
+   ],
+   "box": [
+    1797,
+    288,
+    1862,
+    360
+   ],
+   "screens": {
+    "UNKNOWN": [
+     41,
+     80
+    ],
+    "SHOP": [
+     31,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     21,
+     28
+    ]
+   },
+   "min_score": 0.852
+  },
+  "cost_digits/1_72.png_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 255,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1557,
+      278
+     ],
+     "screen": "MAP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1803,
+      743
+     ],
+     "screen": "MAP",
+     "score": 0.94
+    },
+    {
+     "at": [
+      1001,
+      858
+     ],
+     "screen": "MAP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1060,
+      840
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      695,
+      907
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1108,
+      472
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      8,
+      946
+     ],
+     "screen": "MAP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      959,
+      833
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.89
+    },
+    {
+     "at": [
+      64,
+      748
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      418,
+      792
+     ],
+     "screen": "MAP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      8,
+      816
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.9
+    },
+    {
+     "at": [
+      76,
+      1045
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      63,
+      772
+     ],
+     "screen": "MAP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      31,
+      547
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.9
+    },
+    {
+     "at": [
+      850,
+      858
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      72,
+      770
+     ],
+     "screen": "MAP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      66,
+      927
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      314,
+      732
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      509,
+      806
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      502,
+      738
+     ],
+     "screen": "MAP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1184,
+      308
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      896,
+      550
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      544,
+      282
+     ],
+     "screen": "BATTLE_RUNNING",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1764,
+      750
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      841,
+      376
+     ],
+     "screen": "BATTLE_RUNNING",
+     "score": 0.9
+    },
+    {
+     "at": [
+      42,
+      794
+     ],
+     "screen": "DRIVER_SEAT",
+     "score": 0.9
+    },
+    {
+     "at": [
+      331,
+      460
+     ],
+     "screen": "EGO_KEYWORD",
+     "score": 0.92
+    },
+    {
+     "at": [
+      30,
+      466
+     ],
+     "screen": "EGO_KEYWORD",
+     "score": 0.92
+    },
+    {
+     "at": [
+      770,
+      10
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.95
+    },
+    {
+     "at": [
+      1042,
+      899
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.93
+    },
+    {
+     "at": [
+      730,
+      972
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1167,
+      729
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1883,
+      883
+     ],
+     "screen": "THEME_OBSERVE",
+     "score": 0.93
+    },
+    {
+     "at": [
+      18,
+      819
+     ],
+     "screen": "LOBBY",
+     "score": 0.92
+    },
+    {
+     "at": [
+      26,
+      947
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.95
+    },
+    {
+     "at": [
+      26,
+      114
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.92
+    },
+    {
+     "at": [
+      250,
+      739
+     ],
+     "screen": "MAP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1115,
+      795
+     ],
+     "screen": "MAP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1331,
+      595
+     ],
+     "screen": "NODE_PANEL",
+     "score": 0.86
+    },
+    {
+     "at": [
+      666,
+      226
+     ],
+     "screen": "EVENT",
+     "score": 0.93
+    },
+    {
+     "at": [
+      86,
+      863
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.93
+    },
+    {
+     "at": [
+      74,
+      891
+     ],
+     "screen": "MAP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1047,
+      234
+     ],
+     "screen": "NODE_PANEL",
+     "score": 0.92
+    },
+    {
+     "at": [
+      154,
+      526
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      450,
+      438
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1348,
+      531
+     ],
+     "screen": "EVENT",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1681,
+      725
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1662,
+      710
+     ],
+     "screen": "EVENT",
+     "score": 0.95
+    },
+    {
+     "at": [
+      170,
+      958
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      706,
+      819
+     ],
+     "screen": "SHOP",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1568,
+      979
+     ],
+     "screen": "SHOP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1490,
+      902
+     ],
+     "screen": "SHOP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      18,
+      170
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      18,
+      186
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      690,
+      1035
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1282,
+      699
+     ],
+     "screen": "EVENT",
+     "score": 0.91
+    },
+    {
+     "at": [
+      678,
+      1035
+     ],
+     "screen": "SHOP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1281,
+      299
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1399,
+      246
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      847,
+      667
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      891,
+      675
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1798,
+      82
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.93
+    },
+    {
+     "at": [
+      700,
+      764
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.92
+    },
+    {
+     "at": [
+      209,
+      939
+     ],
+     "screen": "POPUP_MD_ENTER",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1502,
+      652
+     ],
+     "screen": "LOADING",
+     "score": 0.89
+    },
+    {
+     "at": [
+      258,
+      367
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1510,
+      319
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1474,
+      760
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1672,
+     920
+    ],
+    [
+     778,
+     891
+    ],
+    [
+     1540,
+     876
+    ],
+    [
+     288,
+     498
+    ]
+   ],
+   "box": [
+    0,
+    54,
+    1814,
+    1030
+   ],
+   "screens": {
+    "MAP": [
+     65,
+     82
+    ],
+    "UNKNOWN": [
+     61,
+     80
+    ],
+    "TEAM_SELECT": [
+     36,
+     36
+    ],
+    "SHOP": [
+     30,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     23,
+     28
+    ],
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "MD_ENTRY": [
+     4,
+     6
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ],
+    "EVENT": [
+     4,
+     8
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "THEME_PACK": [
+     3,
+     7
+    ],
+    "POPUP_MD_ENTER": [
+     2,
+     3
+    ],
+    "LOBBY": [
+     2,
+     3
+    ],
+    "EGO_KEYWORD": [
+     2,
+     4
+    ],
+    "LOADING": [
+     2,
+     3
+    ],
+    "BATTLE_PREP": [
+     2,
+     7
+    ],
+    "STAR_BLESSING": [
+     2,
+     5
+    ]
+   },
+   "min_score": 0.854
+  },
+  "cost_digits/2_000837_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/2_000837_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/3_price_a": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/4_000837_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/4_000837_3": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/4_21_clo_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/4_72.png_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 5,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1230,
+     749
+    ],
+    [
+     1745,
+     186
+    ]
+   ],
+   "box": [
+    1206,
+    162,
+    1785,
+    797
+   ],
+   "screens": {
+    "UNKNOWN": [
+     5,
+     80
+    ]
+   },
+   "min_score": 0.854
+  },
+  "cost_digits/5_233334_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 10,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      786,
+      324
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.85
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     1656,
+     887
+    ]
+   ],
+   "box": [
+    1632,
+    863,
+    1696,
+    935
+   ],
+   "screens": {
+    "UNKNOWN": [
+     10,
+     80
+    ]
+   },
+   "min_score": 0.855
+  },
+  "cost_digits/5_233334_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/5_69.png_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 10,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      785,
+      324
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.86
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     1656,
+     887
+    ]
+   ],
+   "box": [
+    1632,
+    863,
+    1696,
+    935
+   ],
+   "screens": {
+    "UNKNOWN": [
+     10,
+     80
+    ]
+   },
+   "min_score": 0.868
+  },
+  "cost_digits/6_000837_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/6_000837_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/6_233334_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/6_69.png_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/6_72.png_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/7_000617_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 128,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      710,
+      45
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      613,
+      764
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.86
+    },
+    {
+     "at": [
+      884,
+      56
+     ],
+     "screen": "MAP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      780,
+      901
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      194,
+      290
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      416,
+      281
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1367,
+      781
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1406,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1380,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1330,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1277,
+      196
+     ],
+     "screen": "SHOP",
+     "score": 0.91
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1719,
+     771
+    ],
+    [
+     1668,
+     54
+    ],
+    [
+     1706,
+     54
+    ],
+    [
+     1250,
+     45
+    ]
+   ],
+   "box": [
+    279,
+    21,
+    1775,
+    1032
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     36,
+     36
+    ],
+    "MAP": [
+     29,
+     82
+    ],
+    "UNKNOWN": [
+     15,
+     80
+    ],
+    "NODE_PANEL": [
+     12,
+     12
+    ],
+    "SHOP": [
+     10,
+     34
+    ],
+    "MD_ENTRY": [
+     5,
+     6
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     3,
+     28
+    ],
+    "POPUP_MD_ENTER": [
+     3,
+     3
+    ],
+    "LOBBY": [
+     3,
+     3
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "THEME_GIFT_CHOICE": [
+     2,
+     2
+    ],
+    "STAR_BLESSING": [
+     2,
+     5
+    ],
+    "POPUP_STAR_CONFIRM": [
+     1,
+     3
+    ]
+   },
+   "min_score": 0.851
+  },
+  "cost_digits/7_000617_2": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 123,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1687,
+      54
+     ],
+     "screen": "MAP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      783,
+      45
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      176,
+      292
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      884,
+      56
+     ],
+     "screen": "MAP",
+     "score": 0.87
+    },
+    {
+     "at": [
+      426,
+      250
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      468,
+      417
+     ],
+     "screen": "NODE_PANEL",
+     "score": 0.92
+    },
+    {
+     "at": [
+      612,
+      762
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1406,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1452,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.93
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1719,
+     770
+    ],
+    [
+     1668,
+     54
+    ],
+    [
+     1706,
+     54
+    ],
+    [
+     1548,
+     65
+    ]
+   ],
+   "box": [
+    279,
+    21,
+    1774,
+    1032
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     34,
+     36
+    ],
+    "MAP": [
+     28,
+     82
+    ],
+    "UNKNOWN": [
+     16,
+     80
+    ],
+    "NODE_PANEL": [
+     11,
+     12
+    ],
+    "SHOP": [
+     10,
+     34
+    ],
+    "MD_ENTRY": [
+     4,
+     6
+    ],
+    "BATTLE_PREP": [
+     4,
+     7
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     3,
+     28
+    ],
+    "POPUP_MD_ENTER": [
+     3,
+     3
+    ],
+    "LOBBY": [
+     3,
+     3
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "THEME_GIFT_CHOICE": [
+     2,
+     2
+    ],
+    "POPUP_LOW_LEVEL": [
+     2,
+     4
+    ]
+   },
+   "min_score": 0.851
+  },
+  "cost_digits/7_21_clo_1": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 123,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      710,
+      45
+     ],
+     "screen": "MAP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      884,
+      56
+     ],
+     "screen": "MAP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      780,
+      900
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      194,
+      290
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.87
+    },
+    {
+     "at": [
+      416,
+      280
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      303,
+      771
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1407,
+      175
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1380,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1330,
+      176
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1277,
+      195
+     ],
+     "screen": "SHOP",
+     "score": 0.89
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1719,
+     770
+    ],
+    [
+     1668,
+     54
+    ],
+    [
+     1706,
+     54
+    ],
+    [
+     1250,
+     45
+    ]
+   ],
+   "box": [
+    280,
+    21,
+    1775,
+    1032
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     36,
+     36
+    ],
+    "MAP": [
+     29,
+     82
+    ],
+    "UNKNOWN": [
+     13,
+     80
+    ],
+    "NODE_PANEL": [
+     12,
+     12
+    ],
+    "SHOP": [
+     10,
+     34
+    ],
+    "MD_ENTRY": [
+     5,
+     6
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     3,
+     28
+    ],
+    "POPUP_MD_ENTER": [
+     3,
+     3
+    ],
+    "LOBBY": [
+     3,
+     3
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "THEME_GIFT_CHOICE": [
+     2,
+     2
+    ]
+   },
+   "min_score": 0.854
+  },
+  "cost_digits/8_000837_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/9_21_clo_0": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "cost_digits/9_price_a": {
+   "size": [
+    16,
+    24
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "digits/enemy_1_1052": {
+   "size": [
+    16,
+    22
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1044,
+     495
+    ],
+    [
+     1133,
+     472
+    ]
+   ],
+   "box": [
+    1020,
+    448,
+    1173,
+    541
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     2,
+     7
+    ]
+   },
+   "min_score": 0.854
+  },
+  "digits/enemy_2_1111": {
+   "size": [
+    16,
+    22
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1145,
+     438
+    ]
+   ],
+   "box": [
+    1121,
+    414,
+    1185,
+    484
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     1,
+     7
+    ]
+   },
+   "min_score": 0.9
+  },
+  "digits/enemy_2_1152": {
+   "size": [
+    16,
+    22
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1102,
+     352
+    ]
+   ],
+   "box": [
+    1078,
+    328,
+    1142,
+    398
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     1,
+     7
+    ]
+   },
+   "min_score": 0.914
+  },
+  "digits/enemy_3_1025": {
+   "size": [
+    16,
+    22
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1017,
+     409
+    ],
+    [
+     1593,
+     505
+    ]
+   ],
+   "box": [
+    993,
+    385,
+    1633,
+    551
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     1,
+     7
+    ],
+    "UNKNOWN": [
+     1,
+     80
+    ]
+   },
+   "min_score": 0.863
+  },
+  "digits/panel_3_1273": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 38,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      785,
+      52
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      834,
+      245
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1674,
+      351
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.86
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1258,
+     896
+    ],
+    [
+     1623,
+     409
+    ],
+    [
+     1144,
+     784
+    ],
+    [
+     1622,
+     296
+    ]
+   ],
+   "box": [
+    761,
+    17,
+    1675,
+    957
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     12,
+     36
+    ],
+    "UNKNOWN": [
+     11,
+     80
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ],
+    "NODE_PANEL": [
+     4,
+     12
+    ],
+    "MAP": [
+     2,
+     82
+    ]
+   },
+   "min_score": 0.851
+  },
+  "digits/panel_4_1030": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 53,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      968,
+      41
+     ],
+     "screen": "MAP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1151,
+      41
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      694,
+      52
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1600,
+      244
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.94
+    },
+    {
+     "at": [
+      242,
+      768
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.85
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1623,
+     464
+    ],
+    [
+     694,
+     41
+    ],
+    [
+     1623,
+     521
+    ],
+    [
+     1015,
+     896
+    ]
+   ],
+   "box": [
+    226,
+    17,
+    1676,
+    957
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     29,
+     36
+    ],
+    "UNKNOWN": [
+     7,
+     80
+    ],
+    "MAP": [
+     6,
+     82
+    ],
+    "NODE_PANEL": [
+     6,
+     12
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ]
+   },
+   "min_score": 0.862
+  },
+  "digits/panel_4_1152": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 46,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1060,
+      41
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1151,
+      41
+     ],
+     "screen": "MAP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      694,
+      52
+     ],
+     "screen": "MAP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1624,
+      521
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.91
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1623,
+     464
+    ],
+    [
+     694,
+     41
+    ],
+    [
+     1138,
+     897
+    ],
+    [
+     1243,
+     41
+    ]
+   ],
+   "box": [
+    219,
+    17,
+    1676,
+    957
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     22,
+     36
+    ],
+    "MAP": [
+     6,
+     82
+    ],
+    "NODE_PANEL": [
+     6,
+     12
+    ],
+    "BATTLE_PREP": [
+     6,
+     7
+    ],
+    "UNKNOWN": [
+     6,
+     80
+    ]
+   },
+   "min_score": 0.85
+  },
+  "digits/panel_5_908": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 82,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1242,
+      41
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      529,
+      896
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      772,
+      897
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.99
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1059,
+     41
+    ],
+    [
+     1622,
+     296
+    ],
+    [
+     894,
+     896
+    ],
+    [
+     693,
+     41
+    ]
+   ],
+   "box": [
+    669,
+    17,
+    1675,
+    957
+   ],
+   "screens": {
+    "MAP": [
+     46,
+     82
+    ],
+    "TEAM_SELECT": [
+     23,
+     36
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     4,
+     80
+    ],
+    "NODE_PANEL": [
+     4,
+     12
+    ]
+   },
+   "min_score": 0.851
+  },
+  "digits/panel_6_665": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1259,
+      896
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      646,
+      557
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.85
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     651,
+     897
+    ]
+   ],
+   "box": [
+    627,
+    873,
+    703,
+    957
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     2,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.894
+  },
+  "digits/panel_6_787": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 26,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      785,
+      41
+     ],
+     "screen": "MAP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1137,
+      896
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.97
+    },
+    {
+     "at": [
+      530,
+      897
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.99
+    },
+    {
+     "at": [
+      1624,
+      577
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.86
+    },
+    {
+     "at": [
+      250,
+      771
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      304,
+      771
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1243,
+     41
+    ],
+    [
+     773,
+     897
+    ],
+    [
+     1708,
+     469
+    ],
+    [
+     1151,
+     41
+    ]
+   ],
+   "box": [
+    749,
+    17,
+    1760,
+    957
+   ],
+   "screens": {
+    "MAP": [
+     11,
+     82
+    ],
+    "NODE_PANEL": [
+     6,
+     12
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     4,
+     80
+    ]
+   },
+   "min_score": 0.862
+  },
+  "digits/panel_7_543": {
+   "size": [
+    28,
+    36
+   ],
+   "seen": 9,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      894,
+      896
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.98
+    },
+    {
+     "at": [
+      1712,
+      767
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.85
+    },
+    {
+     "at": [
+      304,
+      768
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.86
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     529,
+     897
+    ],
+    [
+     772,
+     896
+    ],
+    [
+     295,
+     766
+    ]
+   ],
+   "box": [
+    271,
+    742,
+    824,
+    957
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "UNKNOWN": [
+     4,
+     80
+    ]
+   },
+   "min_score": 0.85
+  },
+  "digits/res_o_0_237": {
+   "size": [
+    13,
+    26
+   ],
+   "seen": 22,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      836,
+      416
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1318,
+      321
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.94
+    },
+    {
+     "at": [
+      1072,
+      379
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.85
+    },
+    {
+     "at": [
+      560,
+      986
+     ],
+     "screen": "LOBBY",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1356,
+      67
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1218,
+      379
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.86
+    },
+    {
+     "at": [
+      434,
+      238
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.85
+    },
+    {
+     "at": [
+      352,
+      101
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.86
+    },
+    {
+     "at": [
+      900,
+      586
+     ],
+     "screen": "SHOP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1378,
+      604
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1570,
+      68
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.98
+    },
+    {
+     "at": [
+      230,
+      583
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1023,
+     176
+    ],
+    [
+     1868,
+     516
+    ],
+    [
+     1869,
+     224
+    ],
+    [
+     558,
+     997
+    ]
+   ],
+   "box": [
+    534,
+    151,
+    1906,
+    1047
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     11,
+     36
+    ],
+    "BATTLE_PREP": [
+     6,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "STAR_BLESSING": [
+     2,
+     5
+    ],
+    "DRIVER_SEAT": [
+     1,
+     4
+    ]
+   },
+   "min_score": 0.855
+  },
+  "digits/res_o_2_335": {
+   "size": [
+    13,
+    26
+   ],
+   "seen": 28,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      692,
+      650
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1359,
+      255
+     ],
+     "screen": "POPUP_STAR_CONFIRM",
+     "score": 0.87
+    },
+    {
+     "at": [
+      548,
+      986
+     ],
+     "screen": "LOBBY",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1234,
+      70
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1526,
+      68
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1256,
+      72
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.91
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     428,
+     52
+    ],
+    [
+     1856,
+     419
+    ],
+    [
+     545,
+     937
+    ],
+    [
+     262,
+     94
+    ]
+   ],
+   "box": [
+    238,
+    28,
+    1893,
+    1000
+   ],
+   "screens": {
+    "MAP": [
+     15,
+     82
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "BATTLE_PREP": [
+     2,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "LOBBY": [
+     2,
+     3
+    ],
+    "POPUP_STAR_CONFIRM": [
+     2,
+     3
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ],
+    "TEAM_SELECT": [
+     1,
+     36
+    ]
+   },
+   "min_score": 0.877
+  },
+  "digits/res_o_3_286": {
+   "size": [
+    13,
+    26
+   ],
+   "seen": 21,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1526,
+      67
+     ],
+     "screen": "POPUP_STAR_CONFIRM",
+     "score": 0.85
+    },
+    {
+     "at": [
+      723,
+      239
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1714,
+      55
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     558,
+     938
+    ],
+    [
+     1690,
+     66
+    ],
+    [
+     1869,
+     273
+    ],
+    [
+     558,
+     949
+    ]
+   ],
+   "box": [
+    534,
+    42,
+    1906,
+    999
+   ],
+   "screens": {
+    "THEME_PACK": [
+     6,
+     7
+    ],
+    "DRIVER_SEAT": [
+     4,
+     4
+    ],
+    "LOBBY": [
+     3,
+     3
+    ],
+    "BATTLE_PREP": [
+     2,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "POPUP_STAR_CONFIRM": [
+     2,
+     3
+    ],
+    "THEME_OBSERVE": [
+     1,
+     1
+    ],
+    "TEAM_SELECT": [
+     1,
+     36
+    ]
+   },
+   "min_score": 0.864
+  },
+  "digits/res_o_4_481": {
+   "size": [
+    13,
+    26
+   ],
+   "seen": 54,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1206,
+      649
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      681,
+      949
+     ],
+     "screen": "DRIVER_SEAT",
+     "score": 0.99
+    },
+    {
+     "at": [
+      1322,
+      239
+     ],
+     "screen": "SHOP",
+     "score": 0.97
+    },
+    {
+     "at": [
+      1692,
+      412
+     ],
+     "screen": "POPUP_LOW_LEVEL",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1390,
+      605
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.95
+    },
+    {
+     "at": [
+      1232,
+      70
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.95
+    },
+    {
+     "at": [
+      1168,
+      694
+     ],
+     "screen": "SHOP",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     812,
+     986
+    ],
+    [
+     236,
+     997
+    ],
+    [
+     1390,
+     997
+    ],
+    [
+     1168,
+     464
+    ]
+   ],
+   "box": [
+    212,
+    46,
+    1679,
+    1047
+   ],
+   "screens": {
+    "UNKNOWN": [
+     23,
+     80
+    ],
+    "SHOP": [
+     17,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     6,
+     28
+    ],
+    "STAR_BLESSING": [
+     4,
+     5
+    ],
+    "POPUP_STAR_CONFIRM": [
+     3,
+     3
+    ],
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 0.853
+  },
+  "digits/res_o_6_530": {
+   "size": [
+    13,
+    26
+   ],
+   "seen": 8,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1337,
+      240
+     ],
+     "screen": "SHOP",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1696,
+      68
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1319,
+      239
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     694,
+     938
+    ],
+    [
+     1869,
+     517
+    ]
+   ],
+   "box": [
+    670,
+    493,
+    1906,
+    988
+   ],
+   "screens": {
+    "LOBBY": [
+     3,
+     3
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "BATTLE_PREP": [
+     2,
+     7
+    ]
+   },
+   "min_score": 0.967
+  },
+  "digits/res_t_1_335": {
+   "size": [
+    9,
+    26
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1860,
+     322
+    ]
+   ],
+   "box": [
+    1836,
+    298,
+    1893,
+    372
+   ],
+   "screens": {
+    "BATTLE_PREP": [
+     2,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ]
+   },
+   "min_score": 0.998
+  },
+  "digits/res_t_1_384": {
+   "size": [
+    9,
+    26
+   ],
+   "seen": 117,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1244,
+      43
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1432,
+      512
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1170,
+      44
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1312,
+      529
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.88
+    },
+    {
+     "at": [
+      898,
+      604
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1148,
+      604
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1322,
+      418
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1706,
+      67
+     ],
+     "screen": "POPUP_STAR_CONFIRM",
+     "score": 0.9
+    },
+    {
+     "at": [
+      768,
+      479
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1458,
+      439
+     ],
+     "screen": "THEME_OBSERVE",
+     "score": 0.88
+    },
+    {
+     "at": [
+      118,
+      203
+     ],
+     "screen": "LOBBY",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1346,
+      69
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1074,
+      418
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.92
+    },
+    {
+     "at": [
+      562,
+      987
+     ],
+     "screen": "DRIVER_SEAT",
+     "score": 0.94
+    },
+    {
+     "at": [
+      18,
+      776
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.91
+    },
+    {
+     "at": [
+      958,
+      196
+     ],
+     "screen": "EVENT",
+     "score": 0.89
+    },
+    {
+     "at": [
+      100,
+      213
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      302,
+      775
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.89
+    },
+    {
+     "at": [
+      352,
+      428
+     ],
+     "screen": "SHOP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      817,
+      872
+     ],
+     "screen": "SHOP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1408,
+      573
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1775,
+      620
+     ],
+     "screen": "EVENT",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1516,
+      67
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1616,
+      599
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1741,
+      432
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      130,
+      203
+     ],
+     "screen": "LOBBY",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1530,
+     191
+    ],
+    [
+     1630,
+     355
+    ],
+    [
+     110,
+     998
+    ],
+    [
+     1718,
+     421
+    ]
+   ],
+   "box": [
+    78,
+    20,
+    1893,
+    1048
+   ],
+   "screens": {
+    "REWARD_CARD": [
+     36,
+     36
+    ],
+    "TEAM_SELECT": [
+     30,
+     36
+    ],
+    "UNKNOWN": [
+     19,
+     80
+    ],
+    "SHOP": [
+     8,
+     34
+    ],
+    "BATTLE_PREP": [
+     7,
+     7
+    ],
+    "MD_ENTRY": [
+     5,
+     6
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "POPUP_MD_ENTER": [
+     2,
+     3
+    ],
+    "EVENT": [
+     2,
+     8
+    ],
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 0.859
+  },
+  "digits/res_t_2_433": {
+   "size": [
+    9,
+    26
+   ],
+   "seen": 14,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      432,
+      53
+     ],
+     "screen": "MAP",
+     "score": 0.96
+    },
+    {
+     "at": [
+      1188,
+      650
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1408,
+      651
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1419,
+      651
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1238,
+      71
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.86
+    },
+    {
+     "at": [
+      802,
+      987
+     ],
+     "screen": "SHOP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1260,
+      72
+     ],
+     "screen": "STAR_BLESSING",
+     "score": 0.94
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     549,
+     939
+    ],
+    [
+     1860,
+     420
+    ],
+    [
+     266,
+     95
+    ],
+    [
+     549,
+     950
+    ]
+   ],
+   "box": [
+    242,
+    71,
+    1893,
+    1000
+   ],
+   "screens": {
+    "DRIVER_SEAT": [
+     4,
+     4
+    ],
+    "LOBBY": [
+     3,
+     3
+    ],
+    "BATTLE_PREP": [
+     2,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ],
+    "MAP": [
+     1,
+     82
+    ],
+    "TEAM_SELECT": [
+     1,
+     36
+    ]
+   },
+   "min_score": 0.944
+  },
+  "entry/driver_md_label": {
+   "size": [
+    150,
+    50
+   ],
+   "seen": 3,
+   "state_marker": "DRIVER_SEAT",
+   "fixed": true,
+   "spots": [
+    [
+     600,
+     460
+    ]
+   ],
+   "box": [
+    576,
+    436,
+    774,
+    534
+   ],
+   "screens": {
+    "DRIVER_SEAT": [
+     3,
+     4
+    ]
+   },
+   "min_score": 0.983
+  },
+  "entry/driver_md_label_event": {
+   "size": [
+    115,
+    33
+   ],
+   "seen": 1,
+   "state_marker": "DRIVER_SEAT",
+   "fixed": false,
+   "spots": [
+    [
+     605,
+     312
+    ]
+   ],
+   "box": [
+    581,
+    288,
+    744,
+    369
+   ],
+   "screens": {
+    "DRIVER_SEAT": [
+     1,
+     4
+    ]
+   },
+   "min_score": 1.0
+  },
+  "entry/ego_gift_thorn": {
+   "size": [
+    128,
+    33
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1300,
+     335
+    ]
+   ],
+   "box": [
+    1276,
+    311,
+    1452,
+    392
+   ],
+   "screens": {
+    "EGO_KEYWORD": [
+     1,
+     4
+    ]
+   },
+   "min_score": 1.0
+  },
+  "entry/ego_title": {
+   "size": [
+    310,
+    50
+   ],
+   "seen": 4,
+   "state_marker": "EGO_KEYWORD",
+   "fixed": true,
+   "spots": [
+    [
+     1180,
+     215
+    ]
+   ],
+   "box": [
+    1156,
+    191,
+    1515,
+    291
+   ],
+   "screens": {
+    "EGO_KEYWORD": [
+     4,
+     4
+    ]
+   },
+   "min_score": 0.979
+  },
+  "entry/ego_zero_of_two": {
+   "size": [
+    65,
+    45
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1680,
+     855
+    ]
+   ],
+   "box": [
+    1656,
+    831,
+    1769,
+    925
+   ],
+   "screens": {
+    "EGO_KEYWORD": [
+     4,
+     4
+    ]
+   },
+   "min_score": 0.97
+  },
+  "entry/md_in_progress": {
+   "size": [
+    165,
+    44
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     885,
+     378
+    ]
+   ],
+   "box": [
+    861,
+    354,
+    1074,
+    446
+   ],
+   "screens": {
+    "MD_ENTRY": [
+     2,
+     6
+    ]
+   },
+   "min_score": 0.946
+  },
+  "entry/md_status": {
+   "size": [
+    105,
+    40
+   ],
+   "seen": 6,
+   "state_marker": "MD_ENTRY",
+   "fixed": true,
+   "spots": [
+    [
+     1354,
+     215
+    ]
+   ],
+   "box": [
+    1330,
+    191,
+    1484,
+    279
+   ],
+   "screens": {
+    "MD_ENTRY": [
+     6,
+     6
+    ]
+   },
+   "min_score": 0.966
+  },
+  "entry/popup_enter_text": {
+   "size": [
+    325,
+    45
+   ],
+   "seen": 3,
+   "state_marker": "POPUP_MD_ENTER",
+   "fixed": true,
+   "spots": [
+    [
+     900,
+     495
+    ]
+   ],
+   "box": [
+    876,
+    471,
+    1249,
+    565
+   ],
+   "screens": {
+    "POPUP_MD_ENTER": [
+     3,
+     3
+    ]
+   },
+   "min_score": 0.995
+  },
+  "entry/popup_gift_acquired": {
+   "size": [
+    540,
+    50
+   ],
+   "seen": 28,
+   "state_marker": "POPUP_GIFT_ACQUIRED",
+   "fixed": true,
+   "spots": [
+    [
+     689,
+     250
+    ]
+   ],
+   "box": [
+    665,
+    225,
+    1254,
+    324
+   ],
+   "screens": {
+    "POPUP_GIFT_ACQUIRED": [
+     28,
+     28
+    ]
+   },
+   "min_score": 0.969
+  },
+  "entry/popup_low_level": {
+   "size": [
+    150,
+    37
+   ],
+   "seen": 4,
+   "state_marker": "POPUP_LOW_LEVEL",
+   "fixed": true,
+   "spots": [
+    [
+     857,
+     573
+    ]
+   ],
+   "box": [
+    833,
+    549,
+    1035,
+    636
+   ],
+   "screens": {
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ]
+   },
+   "min_score": 0.968
+  },
+  "entry/popup_star_confirm": {
+   "size": [
+    190,
+    38
+   ],
+   "seen": 3,
+   "state_marker": "POPUP_STAR_CONFIRM",
+   "fixed": true,
+   "spots": [
+    [
+     865,
+     250
+    ]
+   ],
+   "box": [
+    835,
+    224,
+    1079,
+    312
+   ],
+   "screens": {
+    "POPUP_STAR_CONFIRM": [
+     3,
+     3
+    ]
+   },
+   "min_score": 0.982
+  },
+  "entry/star_available_120": {
+   "size": [
+    75,
+    38
+   ],
+   "seen": 3,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1480,
+     62
+    ]
+   ],
+   "box": [
+    1455,
+    38,
+    1579,
+    124
+   ],
+   "screens": {
+    "STAR_BLESSING": [
+     3,
+     5
+    ]
+   },
+   "min_score": 0.99
+  },
+  "entry/star_title": {
+   "size": [
+    300,
+    50
+   ],
+   "seen": 8,
+   "state_marker": "STAR_BLESSING",
+   "fixed": true,
+   "spots": [
+    [
+     206,
+     52
+    ]
+   ],
+   "box": [
+    181,
+    28,
+    530,
+    126
+   ],
+   "screens": {
+    "STAR_BLESSING": [
+     5,
+     5
+    ],
+    "POPUP_STAR_CONFIRM": [
+     3,
+     3
+    ]
+   },
+   "min_score": 0.973
+  },
+  "entry/team_sin_cost": {
+   "size": [
+    85,
+    30
+   ],
+   "seen": 37,
+   "state_marker": "TEAM_SELECT",
+   "fixed": true,
+   "spots": [
+    [
+     1614,
+     185
+    ]
+   ],
+   "box": [
+    1590,
+    156,
+    1724,
+    239
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     33,
+     36
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ]
+   },
+   "min_score": 0.87
+  },
+  "entry/theme_pack_title": {
+   "size": [
+    210,
+    52
+   ],
+   "seen": 7,
+   "state_marker": "THEME_PACK",
+   "fixed": true,
+   "spots": [
+    [
+     900,
+     150
+    ]
+   ],
+   "box": [
+    875,
+    126,
+    1138,
+    226
+   ],
+   "screens": {
+    "THEME_PACK": [
+     7,
+     7
+    ]
+   },
+   "min_score": 0.91
+  },
+  "entry/theme_pack_title_normal": {
+   "size": [
+    210,
+    52
+   ],
+   "seen": 7,
+   "state_marker": "THEME_PACK",
+   "fixed": true,
+   "spots": [
+    [
+     900,
+     150
+    ]
+   ],
+   "box": [
+    876,
+    126,
+    1138,
+    226
+   ],
+   "screens": {
+    "THEME_PACK": [
+     7,
+     7
+    ]
+   },
+   "min_score": 0.905
+  },
+  "event/check_start_right": {
+   "size": [
+    110,
+    57
+   ],
+   "seen": 1,
+   "state_marker": "EVENT",
+   "fixed": false,
+   "spots": [
+    [
+     1690,
+     940
+    ]
+   ],
+   "box": [
+    1666,
+    916,
+    1824,
+    1021
+   ],
+   "screens": {
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 1.0
+  },
+  "event/choice_header": {
+   "size": [
+    134,
+    53
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1068,
+     165
+    ]
+   ],
+   "box": [
+    1044,
+    141,
+    1226,
+    242
+   ],
+   "screens": {
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 1.0
+  },
+  "event/next_right": {
+   "size": [
+    110,
+    70
+   ],
+   "seen": 1,
+   "state_marker": "EVENT",
+   "fixed": false,
+   "spots": [
+    [
+     1690,
+     958
+    ]
+   ],
+   "box": [
+    1666,
+    934,
+    1824,
+    1052
+   ],
+   "screens": {
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 1.0
+  },
+  "event/return": {
+   "size": [
+    220,
+    70
+   ],
+   "seen": 2,
+   "state_marker": "EVENT",
+   "fixed": true,
+   "spots": [
+    [
+     1590,
+     925
+    ]
+   ],
+   "box": [
+    1566,
+    901,
+    1834,
+    1019
+   ],
+   "screens": {
+    "EVENT": [
+     2,
+     8
+    ]
+   },
+   "min_score": 0.997
+  },
+  "event/skip_gray": {
+   "size": [
+    195,
+    75
+   ],
+   "seen": 4,
+   "state_marker": "EVENT",
+   "fixed": true,
+   "spots": [
+    [
+     1605,
+     920
+    ],
+    [
+     1606,
+     932
+    ]
+   ],
+   "box": [
+    1580,
+    896,
+    1825,
+    1031
+   ],
+   "screens": {
+    "EVENT": [
+     4,
+     8
+    ]
+   },
+   "min_score": 0.91
+  },
+  "event/skip_red": {
+   "size": [
+    195,
+    75
+   ],
+   "seen": 4,
+   "state_marker": "EVENT",
+   "fixed": true,
+   "spots": [
+    [
+     1605,
+     920
+    ],
+    [
+     1605,
+     933
+    ]
+   ],
+   "box": [
+    1580,
+    896,
+    1824,
+    1032
+   ],
+   "screens": {
+    "EVENT": [
+     4,
+     8
+    ]
+   },
+   "min_score": 0.906
+  },
+  "fuse/corner": {
+   "size": [
+    30,
+    30
+   ],
+   "seen": 22,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1044,
+      658
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.99
+    },
+    {
+     "at": [
+      1620,
+      604
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.99
+    },
+    {
+     "at": [
+      1620,
+      585
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.96
+    },
+    {
+     "at": [
+      1188,
+      585
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.97
+    },
+    {
+     "at": [
+      1332,
+      658
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.99
+    },
+    {
+     "at": [
+      1268,
+      650
+     ],
+     "screen": "EGO_KEYWORD",
+     "score": 0.86
+    },
+    {
+     "at": [
+      350,
+      534
+     ],
+     "screen": "THEME_OBSERVE",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1466,
+      328
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.96
+    },
+    {
+     "at": [
+      1333,
+      383
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.95
+    },
+    {
+     "at": [
+      331,
+      708
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.86
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1620,
+     521
+    ],
+    [
+     1620,
+     658
+    ],
+    [
+     1188,
+     658
+    ],
+    [
+     1045,
+     383
+    ]
+   ],
+   "box": [
+    1021,
+    359,
+    1674,
+    712
+   ],
+   "screens": {
+    "POPUP_GIFT_ACQUIRED": [
+     17,
+     28
+    ],
+    "UNKNOWN": [
+     5,
+     80
+    ]
+   },
+   "min_score": 0.89
+  },
+  "fuse/owned_header": {
+   "size": [
+    260,
+    43
+   ],
+   "seen": 8,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      955,
+      527
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.95
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     955,
+     325
+    ]
+   ],
+   "box": [
+    931,
+    301,
+    1240,
+    392
+   ],
+   "screens": {
+    "UNKNOWN": [
+     8,
+     80
+    ]
+   },
+   "min_score": 0.936
+  },
+  "fuse/recipe_header": {
+   "size": [
+    155,
+    43
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     955,
+     325
+    ]
+   ],
+   "box": [
+    931,
+    301,
+    1134,
+    392
+   ],
+   "screens": {
+    "UNKNOWN": [
+     1,
+     80
+    ]
+   },
+   "min_score": 1.0
+  },
+  "fuse/title": {
+   "size": [
+    420,
+    65
+   ],
+   "seen": 32,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     750,
+     125
+    ]
+   ],
+   "box": [
+    725,
+    95,
+    1194,
+    214
+   ],
+   "screens": {
+    "POPUP_GIFT_ACQUIRED": [
+     20,
+     28
+    ],
+    "UNKNOWN": [
+     12,
+     80
+    ]
+   },
+   "min_score": 0.856
+  },
+  "gift/choice_label": {
+   "size": [
+    152,
+    28
+   ],
+   "seen": 2,
+   "state_marker": "THEME_GIFT_CHOICE",
+   "fixed": false,
+   "spots": [
+    [
+     1374,
+     231
+    ],
+    [
+     580,
+     231
+    ]
+   ],
+   "box": [
+    556,
+    207,
+    1550,
+    283
+   ],
+   "screens": {
+    "THEME_GIFT_CHOICE": [
+     2,
+     2
+    ]
+   },
+   "min_score": 0.952
+  },
+  "gift/thunder_branch": {
+   "size": [
+    112,
+    34
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1298,
+     268
+    ]
+   ],
+   "box": [
+    1273,
+    244,
+    1434,
+    326
+   ],
+   "screens": {
+    "THEME_GIFT_CHOICE": [
+     2,
+     2
+    ]
+   },
+   "min_score": 0.98
+  },
+  "lobby/copy_button": {
+   "size": [
+    105,
+    43
+   ],
+   "seen": 3,
+   "state_marker": "LOBBY",
+   "fixed": false,
+   "spots": [
+    [
+     390,
+     195
+    ],
+    [
+     368,
+     195
+    ]
+   ],
+   "box": [
+    344,
+    171,
+    520,
+    262
+   ],
+   "screens": {
+    "LOBBY": [
+     3,
+     3
+    ]
+   },
+   "min_score": 0.981
+  },
+  "map/map_marker": {
+   "size": [
+    155,
+    55
+   ],
+   "seen": 94,
+   "state_marker": "MAP",
+   "lookalikes": [
+    {
+     "at": [
+      888,
+      372
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.88
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     137,
+     129
+    ],
+    [
+     130,
+     140
+    ]
+   ],
+   "box": [
+    105,
+    105,
+    321,
+    219
+   ],
+   "screens": {
+    "MAP": [
+     82,
+     82
+    ],
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     2,
+     28
+    ]
+   },
+   "min_score": 0.885
+  },
+  "map/node_battle": {
+   "size": [
+    80,
+    56
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1045,
+     410
+    ]
+   ],
+   "box": [
+    1021,
+    386,
+    1150,
+    492
+   ],
+   "screens": {
+    "MAP": [
+     3,
+     82
+    ],
+    "UNKNOWN": [
+     1,
+     80
+    ]
+   },
+   "min_score": 0.865
+  },
+  "map/node_enter": {
+   "size": [
+    155,
+    63
+   ],
+   "seen": 12,
+   "state_marker": "NODE_PANEL",
+   "fixed": true,
+   "spots": [
+    [
+     1629,
+     781
+    ]
+   ],
+   "box": [
+    1605,
+    757,
+    1809,
+    869
+   ],
+   "screens": {
+    "NODE_PANEL": [
+     12,
+     12
+    ]
+   },
+   "min_score": 0.982
+  },
+  "map/node_event": {
+   "size": [
+    100,
+    85
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1420,
+      385
+     ],
+     "screen": "MAP",
+     "score": 1.0
+    },
+    {
+     "at": [
+      1038,
+      385
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     1802,
+     383
+    ]
+   ],
+   "box": [
+    1778,
+    359,
+    1920,
+    495
+   ],
+   "screens": {
+    "MAP": [
+     3,
+     82
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ]
+   },
+   "min_score": 0.893
+  },
+  "map/train": {
+   "size": [
+    100,
+    115
+   ],
+   "seen": 13,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     655,
+     333
+    ]
+   ],
+   "box": [
+    631,
+    309,
+    779,
+    474
+   ],
+   "screens": {
+    "MAP": [
+     9,
+     82
+    ],
+    "UNKNOWN": [
+     4,
+     80
+    ]
+   },
+   "min_score": 0.906
+  },
+  "mapz/abno_dark": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 47,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     876,
+     738
+    ],
+    [
+     1211,
+     596
+    ]
+   ],
+   "box": [
+    852,
+    572,
+    1307,
+    818
+   ],
+   "screens": {
+    "MAP": [
+     47,
+     82
+    ]
+   },
+   "min_score": 0.868
+  },
+  "mapz/battle_bright": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     828,
+     330
+    ]
+   ],
+   "box": [
+    804,
+    306,
+    924,
+    410
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/battle_bright_line": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     828,
+     490
+    ]
+   ],
+   "box": [
+    804,
+    466,
+    924,
+    570
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/battle_bright_old": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     761,
+     272
+    ]
+   ],
+   "box": [
+    737,
+    248,
+    857,
+    352
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/battle_dark": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 47,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      952,
+      432
+     ],
+     "screen": "MAP",
+     "score": 0.89
+    },
+    {
+     "at": [
+      1019,
+      490
+     ],
+     "screen": "MAP",
+     "score": 1.0
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1068,
+     738
+    ],
+    [
+     1211,
+     436
+    ]
+   ],
+   "box": [
+    1044,
+    412,
+    1307,
+    818
+   ],
+   "screens": {
+    "MAP": [
+     47,
+     82
+    ]
+   },
+   "min_score": 0.888
+  },
+  "mapz/battle_dark_old": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 43,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      952,
+      272
+     ],
+     "screen": "MAP",
+     "score": 1.0
+    },
+    {
+     "at": [
+      1402,
+      330
+     ],
+     "screen": "MAP",
+     "score": 0.87
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     684,
+     418
+    ]
+   ],
+   "box": [
+    660,
+    394,
+    780,
+    498
+   ],
+   "screens": {
+    "MAP": [
+     43,
+     82
+    ]
+   },
+   "min_score": 0.859
+  },
+  "mapz/battle_glow": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     828,
+     596
+    ]
+   ],
+   "box": [
+    804,
+    572,
+    924,
+    676
+   ],
+   "screens": {
+    "MAP": [
+     2,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/boss": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1785,
+     490
+    ]
+   ],
+   "box": [
+    1761,
+    466,
+    1881,
+    570
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/boss_2f": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 43,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1450,
+     578
+    ]
+   ],
+   "box": [
+    1426,
+    554,
+    1546,
+    658
+   ],
+   "screens": {
+    "MAP": [
+     43,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/boss_old": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1719,
+     432
+    ]
+   ],
+   "box": [
+    1695,
+    408,
+    1815,
+    512
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/elite_dark": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1019,
+     436
+    ]
+   ],
+   "box": [
+    995,
+    412,
+    1115,
+    516
+   ],
+   "screens": {
+    "MAP": [
+     4,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/q_bright": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     761,
+     592
+    ],
+    [
+     828,
+     649
+    ]
+   ],
+   "box": [
+    737,
+    568,
+    924,
+    729
+   ],
+   "screens": {
+    "MAP": [
+     2,
+     82
+    ]
+   },
+   "min_score": 0.854
+  },
+  "mapz/q_bright_2f": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 41,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1068,
+     578
+    ]
+   ],
+   "box": [
+    1044,
+    554,
+    1164,
+    658
+   ],
+   "screens": {
+    "MAP": [
+     41,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/q_bright_old": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     761,
+     432
+    ]
+   ],
+   "box": [
+    737,
+    408,
+    857,
+    512
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/q_dark": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1020,
+     643
+    ]
+   ],
+   "box": [
+    996,
+    619,
+    1116,
+    723
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/q_dark_2f": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 43,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     686,
+     571
+    ]
+   ],
+   "box": [
+    662,
+    547,
+    782,
+    651
+   ],
+   "screens": {
+    "MAP": [
+     43,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/q_dark_old": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 4,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1336,
+      427
+     ],
+     "screen": "MAP",
+     "score": 1.0
+    },
+    {
+     "at": [
+      1211,
+      325
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     1402,
+     431
+    ]
+   ],
+   "box": [
+    1378,
+    407,
+    1498,
+    511
+   ],
+   "screens": {
+    "MAP": [
+     4,
+     82
+    ]
+   },
+   "min_score": 0.876
+  },
+  "mapz/shop": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 5,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1595,
+     435
+    ],
+    [
+     1595,
+     489
+    ]
+   ],
+   "box": [
+    1571,
+    411,
+    1691,
+    569
+   ],
+   "screens": {
+    "MAP": [
+     5,
+     82
+    ]
+   },
+   "min_score": 0.859
+  },
+  "mapz/shop_2f": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 43,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1261,
+     576
+    ]
+   ],
+   "box": [
+    1237,
+    552,
+    1357,
+    656
+   ],
+   "screens": {
+    "MAP": [
+     43,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/shop_old": {
+   "size": [
+    72,
+    56
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1529,
+     432
+    ]
+   ],
+   "box": [
+    1505,
+    408,
+    1625,
+    512
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/train": {
+   "size": [
+    68,
+    65
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     572,
+     425
+    ]
+   ],
+   "box": [
+    548,
+    401,
+    664,
+    514
+   ],
+   "screens": {
+    "MAP": [
+     1,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "mapz/train_face": {
+   "size": [
+    44,
+    38
+   ],
+   "seen": 10,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      651,
+      476
+     ],
+     "screen": "MAP",
+     "score": 0.96
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     651,
+     452
+    ],
+    [
+     651,
+     422
+    ]
+   ],
+   "box": [
+    627,
+    398,
+    719,
+    514
+   ],
+   "screens": {
+    "MAP": [
+     10,
+     82
+    ]
+   },
+   "min_score": 0.971
+  },
+  "mapz/train_low": {
+   "size": [
+    60,
+    44
+   ],
+   "seen": 43,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     884,
+     428
+    ]
+   ],
+   "box": [
+    860,
+    404,
+    968,
+    496
+   ],
+   "screens": {
+    "MAP": [
+     43,
+     82
+    ]
+   },
+   "min_score": 1.0
+  },
+  "reward/card_title": {
+   "size": [
+    430,
+    50
+   ],
+   "seen": 36,
+   "state_marker": "REWARD_CARD",
+   "fixed": true,
+   "spots": [
+    [
+     590,
+     175
+    ]
+   ],
+   "box": [
+    566,
+    151,
+    1044,
+    249
+   ],
+   "screens": {
+    "REWARD_CARD": [
+     36,
+     36
+    ]
+   },
+   "min_score": 1.0
+  },
+  "shop/kw_burn": {
+   "size": [
+    28,
+    28
+   ],
+   "seen": 127,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      912,
+      792
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      104,
+      672
+     ],
+     "screen": "MAP",
+     "score": 0.93
+    },
+    {
+     "at": [
+      1162,
+      842
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.9
+    },
+    {
+     "at": [
+      654,
+      575
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1043,
+      759
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      635,
+      759
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      227,
+      759
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1247,
+      759
+     ],
+     "screen": "MAP",
+     "score": 0.91
+    },
+    {
+     "at": [
+      431,
+      759
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      328,
+      787
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      733,
+      896
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      64,
+      844
+     ],
+     "screen": "MAP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1371,
+      650
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      839,
+      994
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.86
+    },
+    {
+     "at": [
+      839,
+      759
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      58,
+      50
+     ],
+     "screen": "BATTLE_RUNNING",
+     "score": 0.94
+    },
+    {
+     "at": [
+      192,
+      653
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1080,
+      418
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.94
+    },
+    {
+     "at": [
+      1479,
+      678
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1254,
+      418
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.95
+    },
+    {
+     "at": [
+      990,
+      642
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.95
+    },
+    {
+     "at": [
+      1095,
+      381
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.94
+    },
+    {
+     "at": [
+      1130,
+      568
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.95
+    },
+    {
+     "at": [
+      1484,
+      381
+     ],
+     "screen": "BATTLE_RUNNING",
+     "score": 0.92
+    },
+    {
+     "at": [
+      154,
+      695
+     ],
+     "screen": "DRIVER_SEAT",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1036,
+      626
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1214,
+      815
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1697,
+      751
+     ],
+     "screen": "THEME_OBSERVE",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1092,
+      509
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1102,
+      417
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1865,
+      711
+     ],
+     "screen": "MAP",
+     "score": 0.88
+    },
+    {
+     "at": [
+      1777,
+      857
+     ],
+     "screen": "MAP",
+     "score": 0.87
+    },
+    {
+     "at": [
+      502,
+      850
+     ],
+     "screen": "NODE_PANEL",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1118,
+      571
+     ],
+     "screen": "EVENT",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1343,
+      772
+     ],
+     "screen": "NODE_PANEL",
+     "score": 0.91
+    },
+    {
+     "at": [
+      629,
+      620
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1767,
+      434
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.93
+    },
+    {
+     "at": [
+      558,
+      979
+     ],
+     "screen": "EVENT",
+     "score": 0.85
+    },
+    {
+     "at": [
+      144,
+      1007
+     ],
+     "screen": "EVENT",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1836,
+      424
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1816,
+      416
+     ],
+     "screen": "EVENT",
+     "score": 0.86
+    },
+    {
+     "at": [
+      394,
+      220
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      402,
+      233
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      1179,
+      171
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.92
+    },
+    {
+     "at": [
+      1264,
+      180
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.91
+    },
+    {
+     "at": [
+      719,
+      844
+     ],
+     "screen": "SHOP",
+     "score": 0.87
+    },
+    {
+     "at": [
+      896,
+      530
+     ],
+     "screen": "POPUP_GIFT_ACQUIRED",
+     "score": 0.89
+    },
+    {
+     "at": [
+      573,
+      976
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1356,
+      600
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      88,
+      354
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.85
+    },
+    {
+     "at": [
+      146,
+      171
+     ],
+     "screen": "LOADING",
+     "score": 0.9
+    },
+    {
+     "at": [
+      1658,
+      768
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1875,
+      43
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.87
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     955,
+     647
+    ],
+    [
+     1647,
+     421
+    ],
+    [
+     342,
+     404
+    ],
+    [
+     728,
+     628
+    ]
+   ],
+   "box": [
+    99,
+    137,
+    1762,
+    1048
+   ],
+   "screens": {
+    "SHOP": [
+     31,
+     34
+    ],
+    "UNKNOWN": [
+     21,
+     80
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     19,
+     28
+    ],
+    "MAP": [
+     17,
+     82
+    ],
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "TEAM_SELECT": [
+     6,
+     36
+    ],
+    "BATTLE_PREP": [
+     5,
+     7
+    ],
+    "EGO_KEYWORD": [
+     4,
+     4
+    ],
+    "LOBBY": [
+     3,
+     3
+    ],
+    "DRIVER_SEAT": [
+     3,
+     4
+    ],
+    "THEME_PACK": [
+     3,
+     7
+    ],
+    "LOADING": [
+     2,
+     3
+    ],
+    "MD_ENTRY": [
+     1,
+     6
+    ],
+    "POPUP_MD_ENTER": [
+     1,
+     3
+    ],
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 0.85
+  },
+  "shop/kw_vibration": {
+   "size": [
+    30,
+    28
+   ],
+   "seen": 62,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      305,
+      360
+     ],
+     "screen": "MAP",
+     "score": 0.87
+    },
+    {
+     "at": [
+      167,
+      881
+     ],
+     "screen": "BATTLE_PREP",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1620,
+      560
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      1476,
+      678
+     ],
+     "screen": "UNKNOWN",
+     "score": 0.87
+    },
+    {
+     "at": [
+      758,
+      183
+     ],
+     "screen": "BATTLE_RUNNING",
+     "score": 0.86
+    },
+    {
+     "at": [
+      350,
+      755
+     ],
+     "screen": "THEME_OBSERVE",
+     "score": 0.88
+    },
+    {
+     "at": [
+      934,
+      338
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.86
+    },
+    {
+     "at": [
+      1330,
+      338
+     ],
+     "screen": "THEME_GIFT_CHOICE",
+     "score": 0.85
+    },
+    {
+     "at": [
+      1073,
+      456
+     ],
+     "screen": "SHOP",
+     "score": 0.93
+    }
+   ],
+   "fixed": false,
+   "spots": [
+    [
+     1184,
+     648
+    ],
+    [
+     1620,
+     614
+    ],
+    [
+     1620,
+     477
+    ],
+    [
+     1812,
+     569
+    ]
+   ],
+   "box": [
+    283,
+    391,
+    1866,
+    882
+   ],
+   "screens": {
+    "SHOP": [
+     22,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     21,
+     28
+    ],
+    "UNKNOWN": [
+     17,
+     80
+    ],
+    "DRIVER_SEAT": [
+     2,
+     4
+    ]
+   },
+   "min_score": 0.85
+  },
+  "shop/p_hongwon_lord": {
+   "size": [
+    49,
+    44
+   ],
+   "seen": 7,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     700,
+     937
+    ]
+   ],
+   "box": [
+    674,
+    912,
+    776,
+    1005
+   ],
+   "screens": {
+    "SHOP": [
+     5,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ],
+    "EVENT": [
+     1,
+     8
+    ]
+   },
+   "min_score": 0.984
+  },
+  "shop/shop_title": {
+   "size": [
+    130,
+    50
+   ],
+   "seen": 35,
+   "state_marker": "SHOP",
+   "fixed": true,
+   "spots": [
+    [
+     320,
+     160
+    ]
+   ],
+   "box": [
+    294,
+    132,
+    475,
+    234
+   ],
+   "screens": {
+    "SHOP": [
+     34,
+     34
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ]
+   },
+   "min_score": 0.988
+  },
+  "team/list_header": {
+   "size": [
+    90,
+    34
+   ],
+   "seen": 9,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      150,
+      320
+     ],
+     "screen": "TEAM_SELECT",
+     "score": 0.95
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     150,
+     410
+    ]
+   ],
+   "box": [
+    119,
+    382,
+    264,
+    468
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     5,
+     36
+    ],
+    "POPUP_LOW_LEVEL": [
+     4,
+     4
+    ]
+   },
+   "min_score": 0.942
+  },
+  "team/normal_title": {
+   "size": [
+    280,
+    38
+   ],
+   "seen": 3,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     335,
+     168
+    ]
+   ],
+   "box": [
+    305,
+    139,
+    639,
+    230
+   ],
+   "screens": {
+    "TEAM_SELECT": [
+     2,
+     36
+    ],
+    "POPUP_LOW_LEVEL": [
+     1,
+     4
+    ]
+   },
+   "min_score": 0.989
+  },
+  "theme/diff_hard": {
+   "size": [
+    68,
+    38
+   ],
+   "seen": 6,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      1491,
+      419
+     ],
+     "screen": "MD_ENTRY",
+     "score": 0.85
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     1372,
+     62
+    ]
+   ],
+   "box": [
+    1347,
+    38,
+    1464,
+    124
+   ],
+   "screens": {
+    "THEME_PACK": [
+     5,
+     7
+    ],
+    "THEME_OBSERVE": [
+     1,
+     1
+    ]
+   },
+   "min_score": 0.991
+  },
+  "theme/diff_normal": {
+   "size": [
+    70,
+    38
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     1280,
+     62
+    ],
+    [
+     1279,
+     51
+    ]
+   ],
+   "box": [
+    1255,
+    27,
+    1374,
+    124
+   ],
+   "screens": {
+    "THEME_PACK": [
+     2,
+     7
+    ]
+   },
+   "min_score": 0.961
+  },
+  "theme/floor_1": {
+   "size": [
+    67,
+    53
+   ],
+   "seen": 21,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     58,
+     129
+    ],
+    [
+     805,
+     150
+    ],
+    [
+     58,
+     140
+    ]
+   ],
+   "box": [
+    33,
+    105,
+    896,
+    227
+   ],
+   "screens": {
+    "MAP": [
+     12,
+     82
+    ],
+    "THEME_PACK": [
+     6,
+     7
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ]
+   },
+   "min_score": 0.855
+  },
+  "theme/floor_2": {
+   "size": [
+    67,
+    53
+   ],
+   "seen": 64,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      805,
+      150
+     ],
+     "screen": "THEME_PACK",
+     "score": 1.0
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     62,
+     129
+    ]
+   ],
+   "box": [
+    38,
+    105,
+    153,
+    206
+   ],
+   "screens": {
+    "MAP": [
+     51,
+     82
+    ],
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "UNKNOWN": [
+     3,
+     80
+    ]
+   },
+   "min_score": 0.855
+  },
+  "theme/floor_3": {
+   "size": [
+    67,
+    53
+   ],
+   "seen": 69,
+   "state_marker": null,
+   "lookalikes": [
+    {
+     "at": [
+      805,
+      150
+     ],
+     "screen": "THEME_PACK",
+     "score": 0.87
+    }
+   ],
+   "fixed": true,
+   "spots": [
+    [
+     62,
+     129
+    ]
+   ],
+   "box": [
+    37,
+    105,
+    154,
+    206
+   ],
+   "screens": {
+    "MAP": [
+     56,
+     82
+    ],
+    "NODE_PANEL": [
+     10,
+     12
+    ],
+    "UNKNOWN": [
+     2,
+     80
+    ],
+    "POPUP_GIFT_ACQUIRED": [
+     1,
+     28
+    ]
+   },
+   "min_score": 0.861
+  },
+  "theme/floor_4": {
+   "size": [
+    67,
+    53
+   ],
+   "seen": 14,
+   "state_marker": null,
+   "fixed": true,
+   "spots": [
+    [
+     64,
+     129
+    ]
+   ],
+   "box": [
+    40,
+    105,
+    155,
+    206
+   ],
+   "screens": {
+    "MAP": [
+     14,
+     82
+    ]
+   },
+   "min_score": 0.957
+  },
+  "theme/floor_5": {
+   "size": [
+    67,
+    53
+   ],
+   "seen": 0,
+   "state_marker": null,
+   "fixed": false
+  },
+  "theme/observe_mode_icon": {
+   "size": [
+    62,
+    62
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     380,
+     300
+    ]
+   ],
+   "box": [
+    356,
+    276,
+    466,
+    386
+   ],
+   "screens": {
+    "THEME_PACK": [
+     1,
+     7
+    ]
+   },
+   "min_score": 1.0
+  },
+  "theme/observe_popup_title": {
+   "size": [
+    190,
+    45
+   ],
+   "seen": 1,
+   "state_marker": "THEME_OBSERVE",
+   "fixed": false,
+   "spots": [
+    [
+     560,
+     170
+    ]
+   ],
+   "box": [
+    536,
+    146,
+    774,
+    239
+   ],
+   "screens": {
+    "THEME_OBSERVE": [
+     1,
+     1
+    ]
+   },
+   "min_score": 1.0
+  },
+  "theme/observe_unavailable": {
+   "size": [
+    92,
+    28
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1450,
+     352
+    ]
+   ],
+   "box": [
+    1426,
+    328,
+    1566,
+    404
+   ],
+   "screens": {
+    "THEME_OBSERVE": [
+     1,
+     1
+    ]
+   },
+   "min_score": 1.0
+  },
+  "theme/pack_casino_poor": {
+   "size": [
+    184,
+    46
+   ],
+   "seen": 2,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     868,
+     662
+    ],
+    [
+     236,
+     662
+    ]
+   ],
+   "box": [
+    212,
+    638,
+    1076,
+    732
+   ],
+   "screens": {
+    "THEME_PACK": [
+     2,
+     7
+    ]
+   },
+   "min_score": 0.994
+  },
+  "theme/pack_factory_automation": {
+   "size": [
+    173,
+    46
+   ],
+   "seen": 3,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     1505,
+     662
+    ],
+    [
+     557,
+     666
+    ]
+   ],
+   "box": [
+    533,
+    638,
+    1702,
+    736
+   ],
+   "screens": {
+    "THEME_PACK": [
+     3,
+     7
+    ]
+   },
+   "min_score": 0.963
+  },
+  "theme/pack_hell_chicken": {
+   "size": [
+    155,
+    46
+   ],
+   "seen": 1,
+   "state_marker": null,
+   "fixed": false,
+   "spots": [
+    [
+     255,
+     664
+    ]
+   ],
+   "box": [
+    231,
+    640,
+    434,
+    734
+   ],
+   "screens": {
+    "THEME_PACK": [
+     1,
+     7
+    ]
+   },
+   "min_score": 1.0
+  }
+ }
+}

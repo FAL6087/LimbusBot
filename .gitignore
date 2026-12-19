@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Runtime logs, screenshots, and local captures (may contain personal info)
+debug/
+archive/
+bot.log*
+*.log
+
+# Build artifacts & release binaries (upload EXE/ZIP via GitHub Releases)
+build_release/
+dist/
+build/
+*.exe
+*.zip
+
+# Local shortcuts & OS files
+*.lnk
+.DS_Store
+Thumbs.db
+
+# Internal planning notes (contain local paths)
+PLAN.*.md
