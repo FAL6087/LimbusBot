@@ -6,6 +6,8 @@ WINDOW_TITLE = "LimbusCompany"
 
 # 템플릿 이미지 폴더 (게임 해상도 기준으로 잘라낸 PNG)
 TEMPLATE_DIR = Path(__file__).parent / "templates"
+# 실행 중에 배운 이미지(글자로 찾은 테마팩 이름 등)를 저장하는 폴더. EXE에서는 set_base가 바꿈.
+LEARNED_DIR = TEMPLATE_DIR
 
 # 템플릿을 캡처한 기준 해상도. 실제 창 크기가 다르면 자동으로 스케일링합니다.
 BASE_RESOLUTION = (1920, 1080)
@@ -64,6 +66,20 @@ DEBUG = True
 # 막혔을 때 스크린샷과 함께 분석 보고서(.txt)도 저장 (한 번에 약 0.5~1초)
 DEBUG_REPORT = True
 DEBUG_DIR = Path(__file__).parent / "debug"
+
+
+def set_base(base: Path, frozen: bool) -> None:
+    """실행 파일(또는 launcher.py)이 있는 폴더 기준으로 경로를 정함.
+
+    EXE 하나만 복사해 쓰면 내장 templates는 임시 폴더(_MEI…)에 풀렸다가 종료할 때 지워진다.
+    그래서 EXE에서 배운 이미지는 항상 EXE 옆 learned_templates에 저장한다.
+    """
+    global TEMPLATE_DIR, LEARNED_DIR, DEBUG_DIR
+    if not frozen or (base / "templates" / "elements.json").is_file():
+        TEMPLATE_DIR = base / "templates"
+    LEARNED_DIR = base / "learned_templates" if frozen else TEMPLATE_DIR
+    DEBUG_DIR = base / "debug"
+
 
 # 점검용: 이 화면 이름(State)에 도착하면 봇이 멈춤 (main.py --stop-at SHOP)
 STOP_AT: set = set()

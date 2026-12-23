@@ -18,9 +18,7 @@ if getattr(sys, "frozen", False):
 import config
 from bot import diagnostics
 
-if not getattr(sys, "frozen", False) or (BASE / "templates" / "elements.json").is_file():
-    config.TEMPLATE_DIR = BASE / "templates"
-config.DEBUG_DIR = BASE / "debug"
+config.set_base(BASE, getattr(sys, "frozen", False))
 
 BG, PANEL, BORDER = "#0A1219", "#0F1A22", "#294652"
 EDGE, ACTIVE, FG, MUTED = "#54878A", "#1E3D42", "#E5E5E5", "#9BABAF"

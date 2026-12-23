@@ -160,11 +160,13 @@ class Screen:
         self._load_templates()
 
     def _load_templates(self) -> None:
-        for p in Path(config.TEMPLATE_DIR).rglob("*.png"):
-            name = p.relative_to(config.TEMPLATE_DIR).with_suffix("").as_posix()
-            img = imread_unicode(p)
-            if img is not None:
-                self._templates[name] = img
+        # 배운 이미지를 먼저 읽고 기본 템플릿을 나중에 읽음 → 이름이 같으면 기본 템플릿이 우선
+        for root in dict.fromkeys((Path(config.LEARNED_DIR), Path(config.TEMPLATE_DIR))):
+            for p in root.rglob("*.png"):
+                name = p.relative_to(root).with_suffix("").as_posix()
+                img = imread_unicode(p)
+                if img is not None:
+                    self._templates[name] = img
 
     def _template(self, name: str) -> np.ndarray:
         tpl = self._templates.get(name)

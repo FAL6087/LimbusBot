@@ -322,7 +322,7 @@ class Audit(unittest.TestCase):
         self.s.has_template.return_value = False
         self.mock(theme, "ocr_floor", return_value=2)
         d = self.temp_folder()
-        with patch.object(config, "TEMPLATE_DIR", d):
+        with patch.object(config, "LEARNED_DIR", d):
             self.assertEqual(theme.detect_floor(self.s, self.frame), 2)
             tpl = imgio.imread_unicode(Path(d, "theme/floor_2.png"))
             x,y,x2,y2 = [int(v*.5) for v in theme.FLOOR_BOX]

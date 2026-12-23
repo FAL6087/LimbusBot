@@ -127,7 +127,9 @@ def _theme_gone(s: Screen, timeout: float) -> bool:
     return False
 
 
-def _save_template(s, path, frame, box):
+def _save_template(s, name, frame, box) -> None:
+    """화면 조각을 배운 이미지 폴더에 저장하고 바로 다시 읽음."""
+    path = config.LEARNED_DIR / f"{name}.png"
     crop = crop_box(frame, box)
     if not crop.size:
         return
@@ -135,6 +137,9 @@ def _save_template(s, path, frame, box):
         crop = cv2.resize(crop, None, fx=1/s.scale, fy=1/s.scale, interpolation=cv2.INTER_CUBIC)
     if imwrite_unicode(path, crop):
         s.reload_templates()
+        log.info("템플릿 저장: %s", path)
+    else:
+        log.warning("템플릿 저장 실패 (폴더 쓰기 권한 확인): %s", path)
 
 
 def detect_floor(s: Screen, frame) -> int | None:
@@ -169,9 +174,7 @@ def detect_floor(s: Screen, frame) -> int | None:
         name = f"theme/floor_{run.floor}"
         if not s.has_template(name):
             x1, y1, x2, y2 = (int(v * s.scale) for v in FLOOR_BOX)
-            path = config.TEMPLATE_DIR / f"{name}.png"
-            _save_template(s, path, frame, (x1, y1, x2, y2))
-            log.info("%d층 글자를 템플릿으로 저장: %s", run.floor, path.name)
+            _save_template(s, name, frame, (x1, y1, x2, y2))
         return run.floor
     return None
 
@@ -245,9 +248,8 @@ def _find_pack_ocr(s: Screen, frame, packs: list[str]) -> Match | None:
                 x1, y1 = int(ln.x - 8), int(ln.y - 6)
                 x2, y2 = int(ln.x + ln.w + 8), int(ln.y + ln.h + 6)
                 if os.environ.get("LIMBUS_OFFLINE") != "1":
-                    path = config.TEMPLATE_DIR / f"{p}.png"
-                    _save_template(s, path, frame, (x1, y1, x2, y2))
-                    log.info("팩 '%s'을 글자로 찾음 → 템플릿 저장: %s", PACK_NAMES.get(p, p), path.name)
+                    log.info("팩 '%s'을 글자로 찾음", PACK_NAMES.get(p, p))
+                    _save_template(s, p, frame, (x1, y1, x2, y2))
                 return Match(p, int(s.region["left"] + bx * s.scale), int(s.region["top"] + by * s.scale),
                              1.0, int(x2 - x1), int(y2 - y1))
     return None

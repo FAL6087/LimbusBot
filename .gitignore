@@ -8,6 +8,7 @@ venv/
 
 # Runtime logs, screenshots, and local captures (may contain personal info)
 debug/
+learned_templates/
 archive/
 bot.log*
 *.log
