@@ -193,6 +193,27 @@ class Audit(unittest.TestCase):
         self.assertEqual(len(shop.run.upgraded), 1)
         self.scroll.assert_called_once()
 
+    def test_upgrade_unreadable_cost_is_unconfirmed(self):
+        slot = shop.UPG_SLOTS[0]
+        self.frame[:] = np.random.default_rng(1).integers(60, 200, self.frame.shape, np.uint8)
+        self.mock(gifticon, "tier", side_effect=lambda f, x, y, k: 4 if (x, y) == slot else None)
+        self.mock(fusion_ui, "_keyword", return_value="burn")
+        self.mock(fusion_ui, "read_result_name", return_value="가상")
+        self.mock(shop, "_text", side_effect=["강화", "", "강화"])
+        self.mock(shop, "_upg_cost", side_effect=[244, None, None, 244, 94])
+        self.mock(shop, "_at")
+        with self.assertLogs(shop.log, "INFO") as logs:
+            shop.upgrade_burn(self.s)
+        self.assertEqual([r.levelname for r in logs.records if "결과 미확인" in r.getMessage()], ["WARNING"])
+        self.assertFalse([m for m in logs.output if "++ (코스트" in m])
+        self.assertFalse(shop.run.upgraded)
+        # 결과를 모르는 기프트는 다음 상점에서 다시 시도하고, 확인되면 성공으로 기록
+        with self.assertLogs(shop.log, "INFO") as logs:
+            shop.upgrade_burn(self.s)
+        self.assertTrue([m for m in logs.output if "++ (코스트 244 → 94)" in m])
+        self.assertEqual(len(shop.run.upgraded), 1)
+        self.assertFalse(shop._upgrade_candidates(self.s, self.frame))
+
     def test_leave_requires_dialog(self):
         for name in ("buy_priority", "close_popup", "fuse_all"):
             self.mock(shop, name)

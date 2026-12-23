@@ -537,8 +537,11 @@ def upgrade_burn(s: Screen) -> None:
             log.info("강화: %d등급 화상 기프트 ++ 못 함 (코스트 부족 또는 이미 강화됨) → 다음 후보", t)
             _at(s, "upg_cancel", 0.5)
             continue
-        if verified:
-            run.upgraded.append(snap)
+        if not verified:
+            # 강화 목록에 안 넣음 → 다음 상점에서 후보로 다시 나옴 (이미 ++일 때 게임 반응은 실전 미확인)
+            log.warning("강화: %d등급 화상 기프트 ++ 결과 미확인 (코스트 %s → 못 읽음)", t, before)
+            continue
+        run.upgraded.append(snap)
         log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, before, after)
     _at(s, "close", 0.6)
 
