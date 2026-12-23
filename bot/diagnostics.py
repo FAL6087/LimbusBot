@@ -181,6 +181,10 @@ class Session(logging.Handler):
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as z:
             z.write(self.folder / "summary.json", "summary.json")
             z.writestr("recent.jsonl", "\n".join(self.last) + "\n")
+            # 여러 판의 경고를 상태별로 세려면 마지막 300건으로는 부족하다.
+            for name in ("trace.jsonl.2", "trace.jsonl.1", "trace.jsonl"):
+                if (self.folder / name).is_file():
+                    z.write(self.folder / name, name)
             for path in list(self.images)[-4:]:
                 for item in (path, path.with_suffix(".txt")):
                     if item.is_file():

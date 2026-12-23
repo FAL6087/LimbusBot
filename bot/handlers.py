@@ -1463,9 +1463,14 @@ def _sync_weekly_bonus(s: Screen, frame: np.ndarray, want: bool) -> bool:
             controls.click_at(s.region, cx, cy, 100, 28, delay=0.35)
             frame = s.grab()
     states = [_weekly_slot_state(frame, box, sc) for box in WEEKLY_BONUS_SLOTS]
-    if want:
-        return "off" not in states
-    return "on" not in states
+    if ("off" if want else "on") in states:
+        return False
+    # 창이 서서히 밝아지는 중에는 켜진 칸도 꺼진 밝기로 보인다. 수령은 되돌릴 수 없으므로 한 번 더 확인한다.
+    time.sleep(0.3)
+    frame = s.grab()
+    again = [_weekly_slot_state(frame, box, sc) for box in WEEKLY_BONUS_SLOTS]
+    log.info("탐사 종료 보상: 주간 추가 보상 칸 상태 %s → %s", states, again)
+    return again == states
 
 
 _claim_at = None

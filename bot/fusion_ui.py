@@ -499,11 +499,18 @@ def read_result_name(s: Screen, frame, box=RESULT_NAME_BOX) -> str:
     a = " ".join(l.text for l in ocr.read(img, None, upscale=2.0)).strip()
     b = " ".join(l.text for l in ocr.read(frame, [x1, y1, x2, y2])).strip()
     hangul = lambda t: sum('가' <= ch <= '힣' for ch in t)
-    if not hangul(a) and not hangul(b):
+    def known(t):
+        t = t.rstrip("+ ")
+        return bool(fusion.canonical_burn_name(t) or fusion.canonical_hole_name(t))
+    best = max((a, b), key=lambda t: (known(t), hangul(t)))
+    # '진혼'처럼 짧은 이름은 한 글자만 읽히거나 틀려도 표준 이름으로 고칠 수 없다.
+    if not known(best) and hangul(best) <= 2:
         extra = " ".join(l.text for l in ocr.read(frame, bounds, upscale=3.0)).strip()
-        if hangul(extra):
+        used = known(extra) or hangul(extra) > hangul(best)
+        log.info("이름 3배 확대 OCR: '%s' → '%s' (%s)", best, extra, "채택" if used else "미채택")
+        if used:
             return extra
-    return a if hangul(a) >= hangul(b) else b
+    return best
 
 
 def _do_fuse(s: Screen) -> str:
@@ -548,7 +555,8 @@ def run_plan(s: Screen, plan: fusion.Plan, items: list[Item], recipes: list[Item
                     log.warning("합성: 재료 칸을 다시 못 찾음 → 이번 합성 취소")
                     clear_slots(s)
                     return None
-                verified_view = it.view
+                # 위치를 보정했으면 같은 화면의 나머지 칸도 밀려 있으므로 저장 좌표를 그대로 쓰지 않는다.
+                verified_view = it.view if abs(pos[0] - it.x) < 25 and abs(pos[1] - it.y) < 25 else None
             controls.click_at(s.region, pos[0], pos[1], 70, 70, delay=0.35)
         _dismiss(s)
         want = fusion.result_tier(plan.score)

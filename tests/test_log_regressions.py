@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 import numpy as np
 
-from bot import controls, diagnostics, events, fusion_ui, handlers, ocr, profiles, runner, situation
+from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, ocr, profiles, runner, situation
 from bot.screen import Screen
 from bot.states import State
 from bot.imgio import imread_unicode
@@ -151,6 +151,56 @@ class LogRegression(unittest.TestCase):
             with patch.object(fusion_ui, "_down_to"), patch.object(fusion_ui, "_calm_grab"), \
                     patch.object(fusion_ui, "_visible", side_effect=views), patch.object(diagnostics, "evidence"):
                 self.assertEqual(fusion_ui._goto(self.s, item(528)), expected)
+
+    def test_fusion_realign_rechecks_rest_of_view(self):
+        icon = np.zeros((32, 32), np.uint8)
+        items = [fusion_ui.Item(1, x, 528, 2, None, icon) for x in (1029, 1167, 1305)]
+        plan = fusion.Plan("burn", [fusion.Gift(i, 2, None) for i in range(3)], "")
+        for shift, lookups in ((-137, 3), (0, 1)):
+            self.click.reset_mock()
+            with patch.object(fusion_ui, "_goto", side_effect=lambda s, it: (it.x, it.y + shift)) as goto, \
+                    patch.object(fusion_ui, "_dismiss"), patch.object(fusion_ui, "_do_fuse", return_value="잔불"), \
+                    patch.object(fusion_ui, "expected_tier", return_value=3), \
+                    patch.object(fusion_ui, "expected_is_burn", return_value=True):
+                self.assertEqual(fusion_ui.run_plan(self.s, plan, items, []), "잔불")
+            self.assertEqual([c.args[1:3] for c in self.click.call_args_list],
+                             [(it.x, 528 + shift) for it in items])
+            self.assertEqual(goto.call_count, lookups)
+
+    def test_short_result_name_partial_reads(self):
+        line = lambda t: [ocr.Line(t, 0, 0, 1, 1)] if t else []
+        for reads, expected in [(("진", "", "진혼"), "진혼"), (("진훈", "", "진혼"), "진혼"),
+                                (("진훈", "진혼"), "진혼"), (("진훈", "", "혼"), "진훈"),
+                                (("진혼++", ""), "진혼++"), (("불꽃의 편린", ""), "불꽃의 편린")]:
+            with self.subTest(reads=reads), patch.object(ocr, "read", side_effect=[line(t) for t in reads]) as read:
+                self.assertEqual(fusion_ui.read_result_name(self.s, self.frame), expected)
+                self.assertEqual(read.call_count, len(reads))
+
+    def test_weekly_bonus_not_claimed_while_fading_in(self):
+        def popup(value):
+            frame = self.frame.copy()
+            x1, y1, x2, y2 = handlers.WEEKLY_BONUS_SLOTS[0]
+            frame[y1:y2, x1:x2] = value
+            return frame
+        self.s.has_template.return_value = False
+        claim = [ocr.Line("수령포기", 0, 0, 50, 20)]
+        # 켜진 칸(200)이 어둡게(80) 시작해 밝아진다. 첫 처리는 수령하지 않고, 다음 처리에서 끈 뒤 수령한다.
+        self.s.grab.side_effect = [popup(80), popup(200), popup(200), popup(52), popup(52)]
+        with patch.object(ocr, "read", side_effect=[[], claim, [], claim]):
+            handlers.on_run_complete(self.s)
+            self.click.assert_not_called()
+            handlers.on_run_complete(self.s)
+        self.assertEqual([c.args[1:3] for c in self.click.call_args_list],
+                         [(837.5, 376.0), handlers.END_REWARD_CLAIM[:2]])
+
+    def test_recovery_focuses_game_before_escape(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.screen, r._state, r._state_since, r._stuck_count = self.s, State.EVENT, 0, 1
+        with patch.object(situation, "read_lines", return_value=[]), patch.object(controls, "press") as press:
+            self.s.attach_mock(press, "press")
+            self.assertTrue(r._check_stuck())
+        names = [c[0] for c in self.s.mock_calls]
+        self.assertLess(names.index("focus"), names.index("press"))
 
     def test_black_transition_and_ocr_map(self):
         self.assertEqual(situation.infer(self.s, self.frame, []), State.LOADING)

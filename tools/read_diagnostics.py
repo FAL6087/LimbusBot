@@ -16,7 +16,9 @@ def load(path):
     else:
         with ZipFile(path) as z:
             summary = json.loads(z.read("summary.json"))
-            lines = z.read("recent.jsonl").splitlines()
+            names = set(z.namelist())
+            traces = [n for n in ("trace.jsonl.2", "trace.jsonl.1", "trace.jsonl") if n in names]
+            lines = b"".join(z.read(n) for n in traces or ["recent.jsonl"]).splitlines()
     rows = []
     for line in lines:
         try:

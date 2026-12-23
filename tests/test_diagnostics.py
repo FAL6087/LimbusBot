@@ -12,6 +12,7 @@ import numpy as np
 
 import config
 from bot import diagnostics
+from tools import read_diagnostics
 
 
 class DiagnosticsTest(unittest.TestCase):
@@ -59,6 +60,14 @@ class DiagnosticsTest(unittest.TestCase):
             self.assertEqual(last["stop_reason"], "max_runs")
             self.assertNotEqual(last["session"], summary["session"])
             self.assertNotIn("screens", " ".join(z.namelist()))
+
+    def test_bundle_keeps_whole_run(self):
+        diagnostics.start("normal")
+        for i in range(1000):
+            diagnostics.event("input", n=i)
+        diagnostics.finish()
+        _, rows = read_diagnostics.load(self.root / "최근진단.zip")
+        self.assertEqual([r["n"] for r in rows if r["kind"] == "input"], list(range(1000)))
 
     def test_trace_rotation_and_heartbeat(self):
         diagnostics.start("hard")

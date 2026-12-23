@@ -152,6 +152,7 @@ class Runner:
                         self._state_since = time.time()
                         return True
                 if not config.GENERIC_BUTTONS or self._stuck_count >= 2:
+                    self.screen.focus()     # 키 입력은 활성 창으로 간다
                     controls.press("esc")
                     self._state_since = time.time()
                     return True
