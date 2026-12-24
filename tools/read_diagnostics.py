@@ -7,19 +7,20 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+TRACES = ("trace.jsonl.2", "trace.jsonl.1", "trace.jsonl")      # 오래된 것부터
 DEBUG = Path(__file__).resolve().parents[1] / "debug"
 
 
 def load(path):
     if path.is_dir():
         summary = json.loads((path / "summary.json").read_text(encoding="utf-8"))
-        chunks = [(path / name).read_bytes() for name in
-                  ("trace.jsonl.2", "trace.jsonl.1", "trace.jsonl") if (path / name).is_file()]
+        chunks = [(path / name).read_bytes() for name in TRACES if (path / name).is_file()]
         lines = b"".join(chunks).splitlines()
     else:
         with ZipFile(path) as z:
             summary = json.loads(z.read("summary.json"))
-            lines = z.read("recent.jsonl").splitlines()
+            names = [n for n in TRACES if n in z.namelist()] or ["recent.jsonl"]    # r11까지는 마지막 300건만
+            lines = b"".join(z.read(n) for n in names).splitlines()
     rows = []
     for line in lines:
         try:

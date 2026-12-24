@@ -20,6 +20,8 @@ from bot import codes, diagnostics
 
 if not getattr(sys, "frozen", False) or (BASE / "templates" / "elements.json").is_file():
     config.TEMPLATE_DIR = BASE / "templates"
+if getattr(sys, "frozen", False):
+    config.LEARNED_DIR = BASE / "learned_templates"
 config.DEBUG_DIR = BASE / "debug"
 
 BG, PANEL, BORDER = "#0A1219", "#0F1A22", "#294652"

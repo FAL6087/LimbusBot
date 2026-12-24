@@ -1,6 +1,6 @@
 # 진단 기록 안내
 
-빌드 2026.12.24-r11 · MirrorHelper / LimbusMacro
+빌드 2026.12.24-r12 · MirrorHelper / LimbusMacro
 
 ## 무엇부터 볼까
 
@@ -52,6 +52,7 @@
 
 - `summary.json` — schema 2. codes(코드별 발생·해결), stages(단계별 초), runs(판별 기록), plans(지도 계산), nodes(계획대로 간 칸)
 - `trace.jsonl` — 모든 사건. `kind`는 state, stage, run, plan, node, arrive, input, log, recovery, screen_sample 등입니다. 클릭 좌표는 데스크톱 픽셀입니다.
+- `최근진단.zip`과 `최근오류.zip`에는 요약, 보고서, 실행 전체의 `trace.jsonl`(순환분 포함), 최근 사진이 들어갑니다. r11까지는 마지막 300건만 들어 있었습니다.
 - `screens/` — 최근 24장. `incidents/` — 최근 60건, 같은 코드는 8건까지
 - bot.log는 5MB씩 4개, trace.jsonl은 4MB씩 3개까지 순환합니다. 실행별 폴더는 자동으로 지우지 않습니다.
 - 자동 전송은 없습니다. 게임 화면에 겹친 알림과 로컬 경로가 들어갈 수 있으니 공유 전에 확인하세요.

@@ -306,6 +306,7 @@ class Runner:
                 return True
         if alarm.step == 2 and self.watchdog.esc_allowed:
             log.info("복구: ESC 누름")
+            self.screen.focus()         # 키 입력은 활성 창으로 간다
             controls.press("esc")
             return True
         return False

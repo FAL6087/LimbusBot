@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from bot.imgio import imread_unicode
+from bot.imgio import imread_unicode, imwrite_unicode
 import cv2
 import mss
 import numpy as np
@@ -159,11 +159,18 @@ class Screen:
         self._load_templates()
 
     def _load_templates(self) -> None:
-        for p in Path(config.TEMPLATE_DIR).rglob("*.png"):
-            name = p.relative_to(config.TEMPLATE_DIR).with_suffix("").as_posix()
-            img = imread_unicode(p)
-            if img is not None:
-                self._templates[name] = img
+        # 배운 이미지를 먼저 읽어, 이름이 같으면 기본 템플릿이 이긴다
+        for root in (config.LEARNED_DIR, config.TEMPLATE_DIR):
+            for p in Path(root).rglob("*.png") if root else ():
+                img = imread_unicode(p)
+                if img is not None:
+                    self._templates[p.relative_to(root).with_suffix("").as_posix()] = img
+
+    def learn(self, name: str, img: np.ndarray) -> bool:
+        """화면 조각을 템플릿으로 추가. 파일로 못 남겨도 이번 실행에서는 쓴다. 저장했으면 True."""
+        self._templates[name] = img.copy()
+        self._tcache.pop(name, None)
+        return imwrite_unicode(Path(config.LEARNED_DIR or config.TEMPLATE_DIR) / f"{name}.png", img)
 
     def _template(self, name: str) -> np.ndarray:
         tpl = self._templates.get(name)

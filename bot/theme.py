@@ -14,7 +14,7 @@ import random
 import time
 from dataclasses import dataclass, field
 
-from bot.imgio import crop_box, imwrite_unicode
+from bot.imgio import crop_box
 import cv2
 
 import config
@@ -131,20 +131,22 @@ def _theme_gone(s: Screen, timeout: float) -> bool:
     return False
 
 
-def _save_template(s, path, frame, box):
+def _learn(s: Screen, name: str, frame, box) -> None:
     crop = crop_box(frame, box)
     if not crop.size:
         return
     if abs(s.scale - 1) > 0.01:
         crop = cv2.resize(crop, None, fx=1/s.scale, fy=1/s.scale, interpolation=cv2.INTER_CUBIC)
-    if imwrite_unicode(path, crop):
-        s.reload_templates()
+    if s.learn(name, crop):
+        log.info("이미지로 저장: %s", name)
+    else:
+        codes.report("THM-205", "%s", name)
 
 
 def detect_floor(s: Screen, frame) -> int | None:
     """'N층' 글자로 층 판별 (색이 NORMAL=파랑/HARD=노랑으로 달라서 윤곽선 매칭).
 
-    템플릿이 없는 층은 이번 판 진행 기록(run.floor)으로 대신하고, 그 글자를 템플릿으로 저장(자동 학습).
+    템플릿이 없는 층은 이번 판 진행 기록(run.floor)으로 대신하고, OCR로 확인한 층의 글자는 템플릿으로 저장(자동 학습).
     """
     # 1) 제목 'N층 테마팩 선택'을 OCR로 읽음 — 가장 믿을 만함
     #    (예전엔 숫자 그림 비교를 먼저 했는데, 5층 그림이 없을 때 비슷한 3층 그림이 0.75를 넘겨 3층으로 오판)
@@ -171,11 +173,9 @@ def detect_floor(s: Screen, frame) -> int | None:
 
     if run.floor is not None:
         name = f"theme/floor_{run.floor}"
-        if not s.has_template(name):
-            x1, y1, x2, y2 = (int(v * s.scale) for v in FLOOR_BOX)
-            path = config.TEMPLATE_DIR / f"{name}.png"
-            _save_template(s, path, frame, (x1, y1, x2, y2))
-            log.info("%d층 글자를 템플릿으로 저장: %s", run.floor, path.name)
+        # 배운 이미지는 다음 실행에도 남으므로 글자로 층을 확인했을 때만 저장 (기록이 틀렸으면 잘못 배움)
+        if n is not None and not s.has_template(name):
+            _learn(s, name, frame, [int(v * s.scale) for v in FLOOR_BOX])
         return run.floor
     return None
 
@@ -249,9 +249,8 @@ def _find_pack_ocr(s: Screen, frame, packs: list[str]) -> Match | None:
                 x1, y1 = int(ln.x - 8), int(ln.y - 6)
                 x2, y2 = int(ln.x + ln.w + 8), int(ln.y + ln.h + 6)
                 if os.environ.get("LIMBUS_OFFLINE") != "1":
-                    path = config.TEMPLATE_DIR / f"{p}.png"
-                    _save_template(s, path, frame, (x1, y1, x2, y2))
-                    log.info("팩 '%s'을 글자로 찾음 → 템플릿 저장: %s", PACK_NAMES.get(p, p), path.name)
+                    log.info("팩 '%s'을 글자로 찾음", PACK_NAMES.get(p, p))
+                    _learn(s, p, frame, (x1, y1, x2, y2))
                 return Match(p, int(s.region["left"] + bx * s.scale), int(s.region["top"] + by * s.scale),
                              1.0, int(x2 - x1), int(y2 - y1))
     return None

@@ -6,6 +6,9 @@ WINDOW_TITLE = "LimbusCompany"
 
 # 템플릿 이미지 폴더 (게임 해상도 기준으로 잘라낸 PNG)
 TEMPLATE_DIR = Path(__file__).parent / "templates"
+# 실행 중에 배운 이미지(테마팩 이름, 층 글자)를 두는 폴더. None = TEMPLATE_DIR.
+# EXE에서는 내장 templates가 임시 폴더라 종료할 때 지워지므로 launcher.py가 EXE 옆 폴더로 바꾼다.
+LEARNED_DIR: Path | None = None
 
 # 템플릿을 캡처한 기준 해상도. 실제 창 크기가 다르면 자동으로 스케일링합니다.
 BASE_RESOLUTION = (1920, 1080)

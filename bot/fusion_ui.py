@@ -511,6 +511,37 @@ def set_wish(s: Screen, on: bool) -> None:
     log.info("합성: 소원 빌기 %s", "켬 (별빛 5, 화상 확률 99%)" if on else "끔")
 
 
+def _known_name(text: str) -> bool:
+    text = text.rstrip("+ ")
+    return bool(fusion.canonical_burn_name(text) or fusion.canonical_hole_name(text))
+
+
+def _white_text(crop: np.ndarray) -> np.ndarray:
+    c = crop.astype(int)
+    return (((c.max(axis=2) - c.min(axis=2)) < 100) & (c.max(axis=2) > 150)).astype(np.uint8) * 255
+
+
+def _read_short_name(crop: np.ndarray, sc: float) -> str:
+    """두 글자 이름 읽기. Windows OCR은 짧은 단어 하나를 줄로 보지 않아 빈칸을 준다
+    → 글자만 잘라 두 번 나란히 붙여 읽음 (저장 화면: 진혼 0 → 4/4, 편광 0 → 2/2).
+    '진보'처럼 틀리게 읽을 수도 있어 아는 기프트 이름일 때만 돌려줌. 아니면 ""."""
+    if abs(sc - 1) > 0.01:
+        crop = cv2.resize(crop, None, fx=1 / sc, fy=1 / sc, interpolation=cv2.INTER_CUBIC)
+    mask = cv2.morphologyEx(_white_text(crop), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    parts = cv2.connectedComponentsWithStats(mask)[2][1:]
+    parts = [(x, y, x + w, y + h) for x, y, w, h, area in parts
+             if area >= 12 and h >= 5 and y > 8 and y + h < mask.shape[0] - 8]     # 점과 칸 테두리 제외
+    if not parts:
+        return ""
+    x1, y1 = (min(p[i] for p in parts) for i in (0, 1))
+    x2, y2 = (max(p[i] for p in parts) for i in (2, 3))
+    word = mask[y1:y2, x1:x2]
+    img = np.hstack([word, np.zeros((y2 - y1, 16), np.uint8), word])
+    img = cv2.copyMakeBorder(img, 14, 14, 14, 14, cv2.BORDER_CONSTANT, value=0)
+    words = " ".join(l.text for l in ocr.read(cv2.cvtColor(255 - img, cv2.COLOR_GRAY2BGR), None, upscale=1.5)).split()
+    return next((w for w in words if _known_name(w)), "")
+
+
 def read_result_name(s: Screen, frame, box=RESULT_NAME_BOX) -> str:
     """획득 창 이름 칸. 노랑·연두 칸 위 흰 글자는 밝기가 배경과 거의 같아서(206 vs 195~200) 밝기로는 안 읽힘
     → 이 칸만 '흰색(채널 차이 작음)' 글자를 뽑아 읽음. 어두운 칸이면 원본 OCR이 잘 읽음 → 둘 중 한글이 많은 쪽."""
@@ -519,18 +550,19 @@ def read_result_name(s: Screen, frame, box=RESULT_NAME_BOX) -> str:
     if not bounds:
         return ""
     x1, y1, x2, y2 = bounds
-    c = frame[y1:y2, x1:x2].astype(int)
-    txt = (((c.max(axis=2) - c.min(axis=2)) < 100) & (c.max(axis=2) > 150)).astype(np.uint8) * 255
+    txt = _white_text(frame[y1:y2, x1:x2])
     img = cv2.copyMakeBorder(cv2.cvtColor(255 - txt, cv2.COLOR_GRAY2BGR), 10, 10, 10, 10,
                              cv2.BORDER_CONSTANT, value=(255, 255, 255))
     a = " ".join(l.text for l in ocr.read(img, None, upscale=2.0)).strip()
     b = " ".join(l.text for l in ocr.read(frame, [x1, y1, x2, y2])).strip()
     hangul = lambda t: sum('가' <= ch <= '힣' for ch in t)
-    if not hangul(a) and not hangul(b):
-        extra = " ".join(l.text for l in ocr.read(frame, bounds, upscale=3.0)).strip()
-        if hangul(extra):
-            return extra
-    return a if hangul(a) >= hangul(b) else b
+    best = max((a, b), key=lambda t: (_known_name(t), hangul(t)))
+    if not _known_name(best) and hangul(best) <= 2:
+        short = _read_short_name(frame[y1:y2, x1:x2], sc)
+        if short:
+            log.info("짧은 이름 다시 읽기: '%s' → '%s'", best, short)
+            return short
+    return best
 
 
 def _do_fuse(s: Screen) -> str:

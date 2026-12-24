@@ -153,9 +153,22 @@ class Audit(unittest.TestCase):
         self.assertEqual(fusion_ui._shift(self.s, prev, self.frame), 75)
 
     def test_result_name_and_wish(self):
-        self.ocr.side_effect = [[], [], [ocr.Line("진혼", 0, 0, 1, 1)]]
-        self.assertEqual(fusion_ui.read_result_name(self.s, self.frame), "진혼")
-        self.assertEqual(self.ocr.call_args.kwargs["upscale"], 3)
+        # 글자가 없는 칸은 두 번만 읽고, 짧은 이름은 글자를 두 번 붙인 그림으로 한 번 더 읽는다
+        self.ocr.side_effect = [[], []]
+        self.assertEqual(fusion_ui.read_result_name(self.s, self.frame), "")
+        x, y = fusion_ui.RESULT_NAME_BOX[:2]
+        self.frame[y+40:y+60, x+100:x+150] = 220
+        line = lambda t: [ocr.Line(t, 0, 0, 1, 1)] if t else []
+        for reads, expected in [(("", "", "지호 진혼"), "진혼"), (("진훈", "", "진혼 진혼"), "진혼"),
+                                (("", "", "진보 진보"), ""), (("", "", "지호 진호"), ""),
+                                (("진훈", "", ""), "진훈"), (("진혼++", ""), "진혼++"), (("불꽃의 편린", ""), "불꽃의 편린"),
+                                (("프및가나다라", "편광"), "편광")]:
+            with self.subTest(reads=reads):
+                self.ocr.reset_mock()
+                self.ocr.side_effect = [line(t) for t in reads]
+                self.assertEqual(fusion_ui.read_result_name(self.s, self.frame), expected)
+                self.assertEqual(self.ocr.call_count, len(reads))
+        self.frame[:] = 0
         self.ocr.side_effect = None
         self.ocr.return_value = [ocr.Line("확률", 0, 0, 1, 1)]
         with self.assertLogs(fusion_ui.log, "WARNING"):
@@ -329,7 +342,9 @@ class Audit(unittest.TestCase):
         self.s.has_template.return_value = False
         self.mock(theme, "ocr_floor", return_value=2)
         d = self.temp_folder()
-        with patch.object(config, "TEMPLATE_DIR", d):
+        self.s.learn = lambda name, img: Screen.learn(self.s, name, img)
+        self.s._templates, self.s._tcache = {}, {}
+        with patch.object(config, "LEARNED_DIR", d):
             self.assertEqual(theme.detect_floor(self.s, self.frame), 2)
             tpl = imgio.imread_unicode(Path(d, "theme/floor_2.png"))
             x,y,x2,y2 = [int(v*.5) for v in theme.FLOOR_BOX]
@@ -425,12 +440,14 @@ class Audit(unittest.TestCase):
                              ["off", "disabled", "disabled"])
 
         # Normal mode: turns ON slot OFF before clicking claim
+        def popup(before, after):       # 첫 클릭(토글)에 바뀌는 창
+            clicks = self.mock(controls, "click_at")
+            self.s.grab = Mock(side_effect=lambda: make_reward_frame(after if clicks.called else before))
+            return clicks
+
         profiles.use("normal")
-        frames = [make_reward_frame(["on", "disabled", "disabled"]),
-                  make_reward_frame(["off", "disabled", "disabled"])]
-        self.s.grab = Mock(side_effect=lambda: frames.pop(0) if len(frames) > 1 else frames[0])
         self.mock(ocr, "read", side_effect=[[], [ocr.Line("수령포기", 600, 810, 100, 30)]])
-        clicks = self.mock(controls, "click_at")
+        clicks = popup(["on", "disabled", "disabled"], ["off", "disabled", "disabled"])
         handlers.on_run_complete(self.s)
         self.assertEqual(clicks.call_count, 2)
         self.assertAlmostEqual(clicks.call_args_list[0].args[1], 837.5, delta=1.0)
@@ -444,11 +461,8 @@ class Audit(unittest.TestCase):
 
         # Hard mode: turns clickable OFF slots ON, skips disabled slot, then claims
         profiles.use("hard")
-        frames = [make_reward_frame(["on", "off", "disabled"]),
-                  make_reward_frame(["on", "on", "disabled"])]
-        self.s.grab = Mock(side_effect=lambda: frames.pop(0) if len(frames) > 1 else frames[0])
         self.mock(ocr, "read", side_effect=[[], [ocr.Line("수령포기", 600, 810, 100, 30)]])
-        clicks = self.mock(controls, "click_at")
+        clicks = popup(["on", "off", "disabled"], ["on", "on", "disabled"])
         handlers.on_run_complete(self.s)
         self.assertEqual(clicks.call_count, 2)
         self.assertAlmostEqual(clicks.call_args_list[0].args[1], 988.5, delta=1.0)

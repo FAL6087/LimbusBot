@@ -29,7 +29,8 @@ import zipfile
 import config
 from bot import codes
 
-BUILD = "2026.12.24-r11"
+BUILD = "2026.12.24-r12"
+TRACES = ("trace.jsonl.2", "trace.jsonl.1", "trace.jsonl")      # 오래된 것부터
 SCHEMA = 2
 ISSUE_LEVELS = ("WARNING", "ERROR", "CRITICAL")
 INCIDENTS_PER_CODE = 8          # 한 가지 문제가 사진 보관 자리를 다 차지하지 않게
@@ -335,6 +336,9 @@ class Session(logging.Handler):
             if (self.folder / "report.md").is_file():
                 z.write(self.folder / "report.md", "report.md")
             z.writestr("recent.jsonl", "\n".join(self.last) + "\n")
+            for name in TRACES:         # 마지막 300건으로는 여러 판의 경고를 셀 수 없다
+                if (self.folder / name).is_file():
+                    z.write(self.folder / name, name)
             for folder in sorted((self.folder / "incidents").glob("[0-9]*"))[-6:]:
                 for item in folder.iterdir():
                     if item.is_file():

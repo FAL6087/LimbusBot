@@ -1203,9 +1203,33 @@ def _weekly_slot_state(frame: np.ndarray, box: tuple[int, int, int, int], scale:
     return "disabled"
 
 
+def _settled_weekly(s: Screen, frame: np.ndarray) -> np.ndarray | None:
+    """토글 밝기가 멈춘 화면. 창이 서서히 밝아지는 동안에는 켜진 칸도 꺼진 밝기로 보인다.
+
+    실측: 다 뜬 창은 켜짐 239, 꺼짐 52, 비활성 15로 늘 같다. 1.2초 안에 안 멈추면 None.
+    """
+    def levels(f):
+        return [float(crop_box(f, [v * s.scale for v in box]).mean()) for box in WEEKLY_BONUS_SLOTS]
+    before = levels(frame)
+    for _ in range(4):
+        time.sleep(0.3)
+        frame = s.grab()
+        now = levels(frame)
+        if max(abs(a - b) for a, b in zip(before, now)) <= 3:
+            return frame
+        before = now
+    return None
+
+
 def _sync_weekly_bonus(s: Screen, frame: np.ndarray, want: bool) -> bool:
-    """주간 추가 보상 토글을 want(True=전부 ON, False=전부 OFF)에 맞춤. 원하는 상태가 되면 True."""
+    """주간 추가 보상 토글을 want(True=전부 ON, False=전부 OFF)에 맞춤. 원하는 상태가 되면 True.
+
+    수령은 되돌릴 수 없으므로 밝기가 멈춘 화면으로만 판단한다."""
     sc = s.scale
+    frame = _settled_weekly(s, frame)
+    if frame is None:
+        return False
+    clicked = False
     indices = range(len(WEEKLY_BONUS_SLOTS)) if want else range(len(WEEKLY_BONUS_SLOTS) - 1, -1, -1)
     for idx in indices:
         box = WEEKLY_BONUS_SLOTS[idx]
@@ -1217,7 +1241,13 @@ def _sync_weekly_bonus(s: Screen, frame: np.ndarray, want: bool) -> bool:
                      idx + 1, "켬" if want else "끔", "하드" if want else "노말")
             controls.click_at(s.region, cx, cy, 100, 28, delay=0.35)
             frame = s.grab()
+            clicked = True
+    if clicked:
+        frame = _settled_weekly(s, frame)
+        if frame is None:
+            return False
     states = [_weekly_slot_state(frame, box, sc) for box in WEEKLY_BONUS_SLOTS]
+    log.info("탐사 종료 보상: 주간 추가 보상 칸 %s", states)
     if want:
         return "off" not in states
     return "on" not in states
