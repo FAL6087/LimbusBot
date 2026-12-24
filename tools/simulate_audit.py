@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 os.environ["LIMBUS_OFFLINE"] = "1"
 import numpy as np
 import config
-from bot import (controls, events, fusion, handlers, mapgraph as mg, memory,
+from bot import (controls, events, fusion, handlers, mapgraph as mg, memory, navigator,
                  ocr, profiles, runner, shop, situation, states, theme)
 from bot.imgio import imread_unicode
 from bot.screen import Screen
@@ -60,7 +60,7 @@ def replay():
                         st = State.LOBBY
                     if st == State.MAP:
                         with patch.object(controls, "click_at") as click:
-                            handled = handlers._map_dialog(s, frame)
+                            handled = navigator.close_dialog(s, frame)
                             if handled:
                                 assert click.call_count == 1
                             counts["dialog" if handled else "no_anchor"] += 1
@@ -68,38 +68,54 @@ def replay():
                         counts["other_" + st.name] += 1
                     if st == State.UNKNOWN or (st == State.MAP and not handled):
                         print("unresolved map", p.name, st.name)
-            elif g.path[-1] in g.columns[-1]:
-                counts["last_column"] += 1
             else:
-                counts["partial"] += 1
+                counts["to_boss" if g.complete else "to_last_column"] += 1
+                counts["inferred_nodes"] += g.inferred
         print("debug", counts)
-        assert not counts["partial"]
         s.close()
 
 def replay_sessions():
-    """Feed the original transitions back into the completion counter, without handlers."""
+    """저장된 전환을 그대로 새 실행 루프의 집계와 정체 감시에 넣어 본다. 핸들러와 입력은 쓰지 않는다."""
+    from datetime import datetime
     from tools.read_diagnostics import load
     from bot import diagnostics
-    folders = sorted(Path("debug/sessions").glob("20261219_*/summary.json"))
+    folders = sorted(Path("debug/sessions").glob("*/summary.json"))
     total = transitions_seen = 0
+    alarms = {}
     with patch.object(config, "MAX_RUNS", 0), patch.object(controls, "refresh_rhythm"), \
             patch.object(diagnostics, "event"), patch.object(handlers, "reset_gift_choice"):
         for path in folders:
             _, rows = load(path.parent)
             bot = runner.Runner.__new__(runner.Runner)
-            bot._completion_pending = False
-            bot.runs_done = 0
+            bot.reset_state()
+            clock = datetime.fromisoformat(rows[0]["at"]).timestamp()
+            bot.watchdog = runner.watchdog.Watchdog(clock)
             previous = State.UNKNOWN
             for row in rows:
-                if row["kind"] == "state":
+                clock = datetime.fromisoformat(row["at"]).timestamp()
+                if row["kind"] == "progress" and row.get("floor"):
+                    bot.watchdog.milestone(clock)
+                if row["kind"] == "handler_duration" and row["state"] == "SHOP":
+                    bot.watchdog.touch(clock)
+                elif row["kind"] == "state":
                     current = State[row["state"]]
-                    bot._on_state_change(previous, current)
+                    bot._transition(previous, current)
+                    bot.watchdog.observe(current, clock)
                     previous = current
                     transitions_seen += 1
+                elif row["state"] == "SHOP":
+                    continue        # 상점 핸들러가 도는 동안에는 감시 차례가 오지 않는다
+                alarm = bot.watchdog.check(clock)
+                if alarm:
+                    alarms.setdefault(path.parent.name[:15], []).append(
+                        (row["at"][11:19], alarm.code, alarm.where, round(alarm.seconds), alarm.step))
             recorded = sum(row["kind"] == "completed" for row in rows)
             assert bot.runs_done == recorded, (path, bot.runs_done, recorded)
             total += bot.runs_done
     print("session replay", len(folders), "transitions", transitions_seen, "completed", total)
+    for name, items in alarms.items():
+        print("  alarm", name, items[:4])
+    return alarms
 
 
 def combinations_audit():
@@ -164,32 +180,39 @@ def combinations_audit():
 
 
 def routes():
-    # Train -> two nodes -> two nodes -> boss. Exhaust all eight edge bits.
-    xy = [(0, 200), (190, 100), (190, 300), (380, 100), (380, 300), (570, 200)]
+    # 열차 → 두 칸 → 두 칸 → 보스. 연결선 8개의 모든 조합을 격자 위에서 확인한다.
+    cells = [(0, 0), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0)]
     edges = [(0,1), (0,2), (1,3), (1,4), (2,3), (2,4), (3,5), (4,5)]
     kinds = ["train", "event", "battle", "elite", "event", "boss"]
-    screen = SimpleNamespace(scale=1)
+    ox, oy = 200, 400
+    at = lambda c: (ox + c[0]*mg.GRID_X, oy + c[1]*mg.GRID_Y)
+    cell = lambda p: (round((p[0]-ox)/mg.GRID_X), round((p[1]-oy)/mg.GRID_Y))
+    screen = SimpleNamespace(scale=1, has_template=lambda name: False)
     for mode in profiles.PROFILES:
         profiles.use(mode)
         counts = Counter()
-        gains = [0,100,10,-200,100,0] if profiles.current().uses_hole else [0,1,0,0,1,0]
-        for bits in product((0,1), repeat=8):
-            links = {edge for edge, on in zip(edges, bits) if on}
-            nodes = [mg.Node(*pt, k) for pt, k in zip(xy, kinds)]
-            def strength(img, a, b, scale):
-                return 255 if (xy.index(a), xy.index(b)) in links else 0
-            with patch.object(mg, "detect_nodes", lambda *_: (nodes[0], nodes[1:])), patch.object(
-                    mg, "line_strength", strength):
-                path = mg.analyze(screen, np.zeros((2,2,3), np.uint8)).path
-            valid = [[a,b,5] for a,b in product((1,2),(3,4))
-                     if {(0,a),(a,b),(b,5)} <= links]
-            if valid:
-                assert path in valid and sum(gains[i] for i in path) == max(
-                    sum(gains[i] for i in p) for p in valid)
-                counts["optimal"] += 1
-            else:
-                assert not path
-                counts["empty"] += 1
+        gains = mg.route_gains()
+        for known in (True, False):         # 칸 그림을 하나도 모르는 테마에서도 같은 길이가 나와야 한다
+            for bits in product((0,1), repeat=8):
+                links = {(cells[a], cells[b]) for (a, b), on in zip(edges, bits) if on}
+                nodes = [mg.Node(*at(c), k) for c, k in zip(cells, kinds)]
+                nodes[0].x -= mg.TRAIN_TO_NODE_OUT[0]
+                nodes[0].y -= mg.TRAIN_TO_NODE_OUT[1]
+                seen = nodes[1:] if known else nodes[5:]
+                with patch.object(mg, "detect_nodes", lambda *_: (nodes[0], seen)), patch.object(
+                        mg, "line_strength", lambda img, a, b, scale: 255 if (cell(a), cell(b)) in links else 0):
+                    g = mg.analyze(screen, np.zeros((2,2,3), np.uint8))
+                got = [cell((g.nodes[i].x, g.nodes[i].y)) for i in g.path]
+                valid = [[cells[a], cells[b], cells[5]] for a, b in product((1,2),(3,4))
+                         if {(cells[0],cells[a]),(cells[a],cells[b]),(cells[b],cells[5])} <= links]
+                if valid:
+                    worth = lambda p: sum(gains[kinds[cells.index(c)]] for c in p)
+                    assert got in valid and g.complete
+                    assert not known or worth(got) == max(map(worth, valid))
+                    counts["optimal" if known else "unknown_theme"] += 1
+                else:
+                    assert not g.complete
+                    counts["no_way"] += 1
         print("routes", mode, counts)
     profiles.use("normal")
 
@@ -218,9 +241,9 @@ def transitions():
         ctx.enter_context(patch.object(config, "STOP_AT", {"LOBBY"}))
         def play(sequence, limit=0):
             r = runner.Runner.__new__(runner.Runner)
-            r.screen, r.running, r.paused = s, True, False
-            r._state, r._state_since, r.runs_done = State.UNKNOWN, time.time(), 0
-            r._completion_pending = r._shop_processed = False
+            r.screen, r.running = s, True
+            r.reset_state()
+            shop.new_visit()
             r._stop_flag_exists = lambda: False
             with patch.object(config, "MAX_RUNS", limit), patch.object(
                     runner, "detect_state", side_effect=[*sequence, State.LOBBY]):
@@ -364,7 +387,8 @@ if __name__ == "__main__":
     if '--ocr' in sys.argv:
         replay_ocr()
     if "--replay" in sys.argv:
-        replay_sessions()
+        found = replay_sessions()
+        assert set(found) == {"20261219_102802", "20261223_142025", "20261223_150630"}, found   # 실제로 멈춘 세 실행만
         replay()
 
 

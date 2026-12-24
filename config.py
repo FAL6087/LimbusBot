@@ -34,8 +34,7 @@ GENERIC_BUTTONS = True
 # 대기 중 마우스 미세 움직임 (마지막 위치 반경 약 15px, 불규칙하게). False = 가만히 있음
 IDLE_JIGGLE = True
 
-# 같은 상태가 이 시간(초) 이상 지속되면 '멈춤'으로 판단하고 복구 시도
-STUCK_TIMEOUT = 60
+# 정체 판단 기준(단계별 제한 시간)은 bot/watchdog.py
 
 # 거던 설정(편성·가호·기프트·테마팩 난이도·이벤트 규칙)은 bot/profiles.py
 # 전투는 전부 P + Enter, 상점은 화상 구매·합성 후 4층부터 강화.
@@ -58,6 +57,9 @@ PAUSE_HOTKEY = "f9"
 
 # 반복할 거울 던전 횟수 (0 = 무한)
 MAX_RUNS = 0
+
+# 이만큼 연속으로 패배하면 멈춤 (0 = 계속). 패배한 판은 완료 횟수에 넣지 않음
+MAX_DEFEATS = 3
 
 # 디버그: 매칭 결과 로그/스크린샷 저장
 DEBUG = True

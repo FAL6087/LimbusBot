@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 import numpy as np
 
-from bot import controls, diagnostics, events, fusion_ui, handlers, ocr, profiles, runner, situation
+from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation
 from bot.screen import Screen
 from bot.states import State
 from bot.imgio import imread_unicode
@@ -28,6 +28,213 @@ class LogRegression(unittest.TestCase):
         self.enterContext(patch("time.sleep"))
         self.enterContext(patch.object(controls, "click", side_effect=AssertionError("live click")))
         self.enterContext(patch.object(controls, "scroll", side_effect=AssertionError("live scroll")))
+
+    def test_shard_after_exhausted(self):
+        # 16:55:48 IV 배지 누락, 이후 IV 소진 판정 및 하위 등급 재계획
+        for kw in (None, "vibration", "burn"):
+            bag = [fusion.Gift(i, t, kw if i == 0 else None)
+                   for i, t in enumerate((4, 2, 2, 1, 1, 1))]
+            for exhausted in ((), (4,), (4, 3)):
+                for last in (True, False):
+                    plan = fusion.next_plan(bag, [], {fusion.SHARD}, last, exhausted)
+                    if plan:
+                        self.assertNotIn(0, [g.slot for g in plan.parts])
+        bad = fusion.Plan("burn", [fusion.Gift(0, 4, None)], "")
+        item = fusion_ui.Item(-1, 1161, 440, 4, None, np.zeros((32, 32)))
+        self.assertIsNone(fusion_ui.run_plan(self.s, bad, [item], []))
+        self.click.assert_not_called()
+
+    def test_same_view_recheck(self):
+        bag = [fusion.Gift(i, t, None) for i, t in enumerate((3, 3, 2))]
+        items = [fusion_ui.Item(-1, 1017+144*g.slot, 440, g.tier, None, self.frame) for g in bag]
+        with patch.object(fusion_ui, "_goto", side_effect=[(1017,440), None]) as goto, \
+                patch.object(fusion_ui, "_dismiss"), patch.object(fusion_ui, "clear_slots"):
+            self.assertEqual(fusion_ui.run_plan(self.s, fusion.Plan("burn", bag, ""), items, []), fusion_ui.STALE_SLOT)
+            self.assertEqual(goto.call_count, 2)
+            self.click.assert_called_once()
+
+    def test_pack_transition_waits_for_new_floor(self):
+        """12월 24일: 팩을 고른 직후 12번 모두 이전 층 지도가 보였다. 새 층이 뜰 때까지 아무것도 누르지 않는다."""
+        clock = self.enterContext(patch.object(navigator.time, "monotonic", return_value=100.2))
+        read = self.enterContext(patch.object(theme, "ocr_floor", return_value=2))
+        self.enterContext(patch.object(navigator, "wait_still", return_value=self.frame))
+        run = self.enterContext(patch.object(theme, "run", theme.RunState(floor=4, arriving=3, arrived_at=100)))
+        nav = navigator.Navigator()
+        with patch.object(nav, "_scan") as scan:
+            for at in (100.2, 101.6, 104.0, 107.5):
+                clock.return_value = at
+                nav.step(self.s)
+            scan.assert_not_called()
+            self.click.assert_not_called()
+            self.assertEqual(theme.run.floor, 4)        # 이전 층 글자로 기록을 되돌리지 않는다
+            read.return_value = 3
+            nav.step(self.s)
+            self.assertIsNone(theme.run.arriving)
+            scan.assert_not_called()                    # 도착한 바퀴에는 화면이 멈추기만 기다린다
+            with patch.object(ocr, "read", return_value=[]):
+                nav.step(self.s)
+            scan.assert_called_once()
+
+    def test_arrival_does_not_wait_forever(self):
+        self.enterContext(patch.object(navigator, "wait_still", return_value=self.frame))
+        for seen, age, arrived in ((None, 3, False), (None, 4.5, True), (2, 9, False), (2, 10.5, True)):
+            with patch.object(theme, "run", theme.RunState(floor=4, arriving=3, arrived_at=100)), \
+                    patch.object(navigator.time, "monotonic", return_value=100 + age), \
+                    patch.object(theme, "ocr_floor", return_value=seen):
+                navigator.Navigator().step(self.s)
+                self.assertEqual(theme.run.arriving is None, arrived, (seen, age))
+
+    def test_adjacent_prefers_linked_cells(self):
+        self.enterContext(patch.object(navigator, "wait_still", return_value=self.frame))
+        self.enterContext(patch.object(navigator, "still_on_map", return_value=True))
+        with patch.object(mapgraph, "find_train_out", return_value=(865, 518, 1)), \
+                patch.object(mapgraph, "line_strength", side_effect=lambda fb, a, b, sc: 25 if b[1] < a[1] else 2):
+            nav = navigator.Navigator()
+            with patch.object(nav, "_click", return_value=True) as click:
+                nav._adjacent(self.s)
+            click.assert_called_once()
+            self.assertEqual([round(v) for v in click.call_args.args[1:3]], [1056, 361])
+
+    def test_reopen_fusion_only_from_shop(self):
+        self.s.wait_for.side_effect = [False, True]
+        self.s.find.side_effect = lambda name, *a, **kw: True if name=="shop/shop_title" else None
+        with patch.object(shop, "close_popup"):
+            self.assertTrue(fusion_ui.open_window(self.s))
+        self.assertEqual(self.click.call_count, 2)
+
+    def test_stale_slot_retry_is_bounded(self):
+        bag = [fusion_ui.Item(1,1017,y,t,None,self.frame) for y,t in zip((390,528,666),(1,2,3))]
+        with patch.object(fusion_ui, "is_open", side_effect=[True,True,False,True]), \
+                patch.object(fusion_ui, "open_window", return_value=True) as reopen, \
+                patch.object(fusion_ui, "select_keyword"), patch.object(shop,"run",shop.RunShop()), \
+                patch.object(fusion_ui, "read_inventory", return_value=(bag,[])) as scan, \
+                patch.object(fusion_ui, "run_plan", return_value=fusion_ui.STALE_SLOT):
+            shop.fuse_all(self.s, last_floor=True)
+            self.assertEqual(scan.call_count, 2)
+            reopen.assert_called_once()
+
+    def test_flicker_keeps_deadline(self):
+        guard = runner.watchdog.Watchdog(0)
+        for now in range(0, 90, 5):                     # 지도와 미인식을 오가도 지도 단계 시간은 이어진다
+            guard.observe(State.MAP if now % 10 == 0 else State.UNKNOWN, now)
+            self.assertIsNone(guard.check(now))
+        guard.observe(State.MAP, 91)
+        self.assertEqual(guard.check(91).code, "WCH-201")
+        guard.observe(State.SHOP, 92)
+        self.assertEqual(guard.steps, 0)
+
+    def test_modal_before_toggle(self):
+        prompt = ocr.Line("선택할 기회가 남아있습니다 선택하지 않고 넘어", 0, 0, 10, 10)
+        with patch.object(ocr, "read", return_value=[prompt]):
+            handlers.on_ego_keyword(self.s)
+        self.assertEqual(self.click.call_args.args[1:3], (803, 700))
+
+    def test_saved_fifth_floor_top_edge(self):
+        paths = list(Path("debug/sessions").glob("20261223_*/map_stall.png"))
+        if not paths:
+            self.skipTest("local fifth-floor capture not present")
+        self.enterContext(patch.object(Screen, "_find_window", return_value=self.region))
+        self.enterContext(patch.object(Screen, "_load_locs"))
+        self.enterContext(patch("bot.screen.mss.mss"))
+        screen = Screen()
+        frame = imread_unicode(paths[0])
+        with patch.object(mapgraph, "plan", mapgraph.Plan([(190, -160)], ["shop"])):
+            self.assertEqual(mapgraph.predict_next(screen, frame), (1085, 108.5, 2))
+            with patch.object(mapgraph, "line_strength", return_value=0):
+                self.assertIsNone(mapgraph.predict_next(screen, frame))
+        screen.grab = Mock(return_value=frame)
+        with patch.object(screen, "wait_for", return_value=True), patch.object(controls, "cursor", return_value=(0, 0)):
+            navigator.Navigator()._adjacent(screen)
+            self.assertEqual([round(v) for v in self.click.call_args.args[1:3]], [1088, 108])
+
+    def test_adjacent_stops_when_train_moves(self):
+        self.enterContext(patch.object(navigator, "wait_still", return_value=self.frame))
+        self.enterContext(patch.object(navigator, "still_on_map", return_value=True))
+        nav = navigator.Navigator()
+        with patch.object(mapgraph, "find_train_out", side_effect=[(600, 400, 1), (645, 400, 1)]), \
+                patch.object(mapgraph, "line_strength", return_value=30), \
+                patch.object(nav, "_click", return_value=False) as click:
+            nav._adjacent(self.s)
+            click.assert_called_once()
+            self.assertTrue(nav.suspect)
+
+    def test_late_panel_counts_as_reaction(self):
+        self.s.wait_for.return_value = False
+        nav = navigator.Navigator()
+        nav.suspect = False
+        with patch.object(controls, "cursor", return_value=(0, 0)), \
+                patch.object(navigator, "detect_state", return_value=State.MAP), \
+                patch.object(navigator, "enter_button", return_value=True):
+            self.assertTrue(nav._click(self.s, 1085, 108, 2))
+            self.click.assert_called_once()
+            self.assertTrue(nav.suspect)                # 다음 바퀴에 글자 위치로 입장한다
+
+    def test_map_ocr_panel_still_open(self):
+        line = ocr.Line("입장", 1660, 806, 40, 16)
+        plan = mapgraph.Plan([(190, 0)], ["shop"])
+        handlers.nav.reset()
+        with patch.object(mapgraph, "plan", plan), patch.object(ocr, "read", return_value=[line]):
+            handlers.on_map(self.s)
+            handlers.nav.commit()
+            self.assertEqual(plan.step, 0)
+            self.assertEqual(self.click.call_args.args[1:3], handlers.NODE_ENTER[:2])
+
+    def test_plan_survives_entry_flicker(self):
+        """12월 24일 13:34:35: 입장 직후 지도가 잠깐 다시 보여 6칸 경로를 버렸다."""
+        plan = mapgraph.Plan([(190, 0)] * 6, ["battle"] * 6, 1)
+        nav = navigator.Navigator()
+        clock = self.enterContext(patch.object(navigator.time, "monotonic", return_value=50))
+        with patch.object(mapgraph, "plan", plan), patch.object(navigator, "wait_gone", return_value=True), \
+                patch.object(ocr, "read", return_value=[]):
+            nav.enter(self.s)
+            clicks = self.click.call_count
+            for at in (50.2, 51, 53.5):
+                clock.return_value = at
+                nav.step(self.s)
+            self.assertIs(mapgraph.plan, plan)
+            self.assertEqual((plan.step, self.click.call_count), (1, clicks))
+            nav.commit()
+            nav.commit()
+            self.assertEqual(plan.step, 2)              # 한 번 입장하면 한 칸만 전진
+
+    def test_moving_train_is_not_clicked(self):
+        plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)
+        nav = navigator.Navigator()
+        still = Mock(return_value=self.frame)
+        self.enterContext(patch.object(navigator, "wait_still", still))
+        self.enterContext(patch.object(navigator, "still_on_map", return_value=True))
+        with patch.object(mapgraph, "plan", plan), patch.object(nav, "_click", return_value=True) as click, patch.object(
+                mapgraph, "predict_next", side_effect=[(900, 428, 2), (960, 428, 2), (1085, 428, 2)]):
+            nav._follow(self.s, self.frame)
+            still.assert_called_once()
+            self.assertEqual(click.call_args.args[1:], (1085, 428, 2))
+
+    def test_failed_entry_keeps_step(self):
+        plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)
+        nav = navigator.Navigator()
+        nav.pending, nav.pending_at = True, 10
+        theme.run.floor = 2
+        self.addCleanup(setattr, theme.run, "floor", None)
+        nav.floor_checked = 14.5
+        with patch.object(mapgraph, "plan", plan), patch.object(navigator.time, "monotonic", return_value=14.5), \
+                patch.object(ocr, "read", return_value=[]), patch.object(mapgraph, "predict_next", return_value=(1, 2, 2)), \
+                patch.object(nav, "_click", return_value=True) as click:
+            nav.step(self.s)
+            self.assertFalse(nav.pending)
+            self.assertEqual(plan.step, 1)
+            click.assert_called_once()
+
+    def test_recovery_never_opens_menu_on_map_or_battle(self):
+        for state in (State.MAP, State.NODE_PANEL, State.BATTLE_PREP, State.BATTLE_RUNNING, State.LOADING):
+            r = runner.Runner.__new__(runner.Runner)
+            r.reset_state()
+            r.screen, r._state = self.s, state
+            r.watchdog.observe(state, 0)
+            with patch.object(situation, "read_lines", return_value=[]), patch.object(controls, "press") as press:
+                for now in (400, 431, 462):
+                    self.assertFalse(r._recover(r.watchdog.check(now)))
+                press.assert_not_called()
+                self.assertNotIn("ESC", r.watchdog.plan(2))
 
     def test_saved_frames(self):
         folder = Path("debug/sessions")
@@ -154,10 +361,10 @@ class LogRegression(unittest.TestCase):
 
     def test_black_transition_and_ocr_map(self):
         self.assertEqual(situation.infer(self.s, self.frame, []), State.LOADING)
-        with patch.object(handlers, "detect_state", return_value=State.UNKNOWN), \
+        with patch.object(navigator, "detect_state", return_value=State.UNKNOWN), \
                 patch.object(situation, "infer", side_effect=[State.MAP, State.SHOP]):
-            self.assertTrue(handlers._still_on_map(self.s, self.frame))
-            self.assertFalse(handlers._still_on_map(self.s, self.frame))
+            self.assertTrue(navigator.still_on_map(self.s, self.frame))
+            self.assertFalse(navigator.still_on_map(self.s, self.frame))
         self.click.assert_not_called()
 
     def test_zoomed_enter_button(self):
@@ -175,19 +382,16 @@ class LogRegression(unittest.TestCase):
         screen = Screen()
         for p in paths:
             frame = imread_unicode(p)
-            screen.grab = Mock(return_value=frame)
-            self.assertFalse(handlers._click_node(screen, 1087, 748, 2))
-            self.click.assert_not_called()
-            fb = handlers.mapgraph._bright(frame)
-            points = handlers._connected_steps(screen, fb, (705, 428.5), 2)
-            self.assertAlmostEqual(points[0][1], 428.5, delta=10)
+            ranked = navigator.neighbours(screen, mapgraph._bright(frame), (705, 428.5), 2)
+            linked = [round(y) for strength, _, y in ranked if strength >= mapgraph.LINE_MIN]
+            self.assertAlmostEqual(linked[0], 428.5, delta=10)
+            self.assertNotIn(748, linked)               # 선이 없는 아래 칸은 누르지 않는다
 
     def test_map_delayed_panel(self):
         self.s.wait_for.return_value = False
         with patch.object(controls, "cursor", return_value=(0, 0)), \
-                patch.object(handlers.mapgraph, "find_train_in", return_value=None), \
-                patch.object(handlers, "detect_state", return_value=State.NODE_PANEL):
-            self.assertTrue(handlers._click_node(self.s, 1087, 748, 2))
+                patch.object(navigator, "detect_state", return_value=State.NODE_PANEL):
+            self.assertTrue(navigator.Navigator()._click(self.s, 1087, 748, 2))
             self.click.assert_called_once()
 
     def test_hotkey_fallback_cleanup(self):

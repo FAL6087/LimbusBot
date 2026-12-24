@@ -17,12 +17,14 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from bot import codes
 from bot.imgio import clamp_box, imwrite_unicode
 import cv2
 import numpy as np
 
 log = logging.getLogger("ocr")
 _SERVER = Path(__file__).with_name("ocr_server.ps1")
+ATTEMPTS = 3
 
 
 @dataclass
@@ -79,6 +81,8 @@ class _Engine:
         first = self._line(time.monotonic() + self.timeout).strip()
         if first != "READY":
             self.close()
+            if "no-korean-ocr" in first:
+                raise codes.fail("OCR-901", "%s", first)
             raise RuntimeError(f"OCR 시작 실패: {first}")
         if not self._atexit_registered:
             atexit.register(self.close)
@@ -114,6 +118,21 @@ class _Engine:
                 p.stdout.close()
 
     def raw(self, img: np.ndarray) -> list[tuple[int, int, int, int, str]]:
+        """한 번 실패하면 인식 엔진을 새로 켜서 다시 읽는다. 세 번 모두 실패하면 실행 루프에 맡긴다."""
+        for attempt in range(ATTEMPTS):
+            try:
+                return self._read(img)
+            except codes.BotError:
+                raise
+            except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
+                self.close()
+                if attempt == ATTEMPTS - 1:
+                    code = "OCR-201" if isinstance(exc, TimeoutError) else "OCR-202"
+                    raise codes.transient(code, "%s", exc) from exc
+                log.info("글자 인식 재시도 %d/%d (%s)", attempt + 1, ATTEMPTS - 1, exc)
+                time.sleep(0.2)
+
+    def _read(self, img: np.ndarray) -> list[tuple[int, int, int, int, str]]:
         with self._lock:
             if self._p is None or self._p.poll() is not None:
                 self.close()

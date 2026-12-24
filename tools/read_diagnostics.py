@@ -2,7 +2,10 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 DEBUG = Path(__file__).resolve().parents[1] / "debug"
 
@@ -37,7 +40,6 @@ def load(path):
 
 def process_alive(pid):
     # Windows에서 os.kill(pid, 0)은 종료를 유발할 수 있으므로 조회 전용 핸들을 쓴다.
-    import sys
     if sys.platform != "win32" or not 0 < pid < 2**32:
         return True
     import _winapi
@@ -56,6 +58,7 @@ def main():
     ap.add_argument("path", nargs="?", type=Path)
     ap.add_argument("--error", action="store_true", help="직전 오류 ZIP 읽기")
     ap.add_argument("--tail", type=int, default=25)
+    ap.add_argument("--report", action="store_true", help="종료 보고서 형식으로 출력 (r11부터의 기록)")
     args = ap.parse_args()
     path = args.path
     if path is None:
@@ -69,14 +72,21 @@ def main():
     if not path.exists():
         ap.error(f"진단 기록을 찾지 못했습니다. {path}")
     summary, rows = load(path)
+    if args.report:
+        from bot import report
+        print(report.build(summary))
+        return
     print(f"{summary['session']}  {summary['build']}  {summary['mode']}  {summary['status']}")
     print(f"{summary['started']} → {summary['updated']}  {summary['seconds']}초")
     print(f"{summary['runs_done']}회 완료  {summary['floor'] or '?'}층  {summary['state']} "
           f"({summary['state_seconds']}초)  {summary.get('stop_reason', '')}")
     print(json.dumps(summary["counts"], ensure_ascii=False))
+    print("코드별 발생과 해결")
+    for row in summary.get("codes", []):
+        print(f"  {row['code']} {row['grade']} {row['title']}: {row['count']}번, 해결 {row['solved']}번")
     print("최근 경고와 오류")
     for row in summary["recent_issues"]:
-        print(row["at"], row["source"], row["message"])
+        print(row["at"], row.get("code") or row["source"], row["message"])
     print("최근 동작")
     for row in rows[-max(1, args.tail):]:
         detail = {k: v for k, v in row.items() if k not in

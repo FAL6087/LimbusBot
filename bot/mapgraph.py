@@ -1,11 +1,9 @@
-"""층 지도 분석: 축소된 지도에서 노드·연결선을 읽어 '?'가 가장 많은 경로를 계산.
+"""층 지도 분석: 축소된 지도를 격자로 보고 연결선을 따라가 '?'가 가장 많은 길을 계산한다.
 
-AI 없이 순수 이미지 처리 + 그래프 알고리즘:
-  1) 노드 찾기: 노드 종류별 그림(템플릿)을 화면에서 찾음 (밝은 것 = 지금 갈 수 있는 칸, 어두운 것 = 그 뒤)
-  2) 열 나누기: x 좌표가 비슷한 노드끼리 한 열
-  3) 연결선 찾기: 이웃한 두 열의 노드 쌍마다, 두 노드 사이 직선을 따라 픽셀 밝기를 재서
-     주변보다 밝은 줄(선)이 있으면 연결된 것으로 판단 (선이 2~6px 비껴 있어서 ±10px 안에서 가장 밝은 줄을 찾음)
-  4) 경로 계산: 열차 → 보스까지 가능한 모든 길 중 '?' 노드 수가 가장 많은 길 (동적 계획법)
+  1) 열차를 찾는다. 열차가 격자의 원점이다.
+  2) 오른쪽 열의 위·가운데·아래 격자점까지 선이 밝게 이어졌는지 재며 끝까지 따라간다.
+  3) 닿은 격자점의 그림으로 '?'·전투·상점·보스를 구분한다. 그림을 몰라도 칸으로는 인정한다.
+  4) 보스까지 가는 길 중 '?'가 가장 많은 길을 동적 계획법으로 고른다.
 """
 from __future__ import annotations
 
@@ -52,9 +50,10 @@ NODE_TEMPLATES = {
 # 실측(밝기 기준): 하늘색 지도 맞는 칸 0.84~1.00 / 빨간 지도 0.74~0.92 / 가짜(배경) 최대 0.63
 NODE_THRESHOLD = 0.7
 TRAIN_THRESHOLD = 0.7
-COLUMN_STEP = 190      # 이웃한 열 사이 거리 (축소 지도, 1920 기준 실측 ≈191)
-COLUMN_GAP = 80        # x가 이만큼 이상 벌어지면 다른 열 (1920 기준)
-LINE_MIN = 10.0        # 연결선 판정: 선 밝기 - 주변 밝기 (연결 19~30 / 미연결 2~4)
+GRID_X, GRID_Y = 191.5, 160.0        # 칸 격자 간격 (축소 지도, 1920 기준. 연결 426개 실측 가로 189~193, 세로 0·±160)
+SNAP = 20              # 그림으로 찾은 칸이 격자점에서 이만큼 안에 있어야 같은 칸
+LINE_MIN = 15.0        # 연결선 판정: 선 밝기 - 주변 밝기 (실측 464쌍: 연결 15 이상 411개 / 미연결 5 이하 53개 / 그 사이 0개)
+GUESS_MIN, GUESS_LEAD = 0.55, 0.12   # 연결선으로 찾은 칸의 종류를 추정할 최소 점수와 2위와의 차이
 NODE_RADIUS = 34       # 선 밝기를 잴 때 노드 그림 부분은 제외
 
 
@@ -73,6 +72,8 @@ class MapGraph:
     columns: list[list[int]]        # columns[0] = [열차]
     path: list[int]                 # 열차 다음부터 보스까지 추천 경로 (노드 번호)
     events_on_path: int
+    inferred: int = 0               # 그림 없이 연결선으로만 찾은 칸 수
+    complete: bool = False          # 경로가 보스까지 이어졌는지
 
 
 # ---------------- 1) 노드 ----------------
@@ -84,12 +85,17 @@ def _bright(img: np.ndarray) -> np.ndarray:
 _bt_cache: dict[str, np.ndarray] = {}
 
 
-def _bright_match(s: Screen, name: str, fb: np.ndarray) -> tuple[np.ndarray, int, int]:
-    """밝기 영상끼리 매칭 → (결과, 템플릿 높이, 너비). fb = _bright(frame)."""
+def _bright_template(s: Screen, name: str) -> np.ndarray:
     key = f"{name}@{s.scale:.3f}"
     t = _bt_cache.get(key)
     if t is None:
         t = _bt_cache[key] = _bright(s._template(name))
+    return t
+
+
+def _bright_match(s: Screen, name: str, fb: np.ndarray) -> tuple[np.ndarray, int, int]:
+    """밝기 영상끼리 매칭 → (결과, 템플릿 높이, 너비). fb = _bright(frame)."""
+    t = _bright_template(s, name)
     return cv2.matchTemplate(fb, t, cv2.TM_CCOEFF_NORMED), t.shape[0], t.shape[1]
 
 
@@ -123,10 +129,7 @@ def _half(img: np.ndarray) -> np.ndarray:
 def find_all_bright(s: Screen, name: str, fb: np.ndarray, threshold: float) -> list[tuple[float, float, float]]:
     """빠른 2단계: ① 절반 크기 전체에서 후보 (약 4배 빠름) → ② 후보 자리만 원래 크기로 다시 재서 확정.
     절반 크기 점수만 쓰면 가짜 칸 점수도 올라가서 구분이 애매해지므로 확정은 원래 크기로."""
-    key = f"{name}@{s.scale:.3f}"
-    t = _bt_cache.get(key)
-    if t is None:
-        t = _bt_cache[key] = _bright(s._template(name))
+    t = _bright_template(s, name)
     h, w = t.shape
     th = cv2.resize(t, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
     res = cv2.matchTemplate(_half(fb), th, cv2.TM_CCOEFF_NORMED)
@@ -222,71 +225,105 @@ def line_strength(img: np.ndarray, p, q, scale: float = 1.0) -> float:
     return meds[peak] - base
 
 
-# ---------------- 2~4) 그래프 + 경로 ----------------
-def analyze(s: Screen, frame) -> MapGraph | None:
-    train, nodes = detect_nodes(s, frame)
-    if train is None or not nodes:
-        log.warning("지도 분석: 열차=%s, 노드 %d개 → 분석 불가", bool(train), len(nodes))
-        return None
-    nodes = [n for n in nodes if n.x > train.x + COLUMN_GAP / 2]
-    allnodes = [train] + nodes
+# ---------------- 2~4) 격자 추적 + 경로 ----------------
+def guess_kind(s: Screen, fb: np.ndarray, x: float, y: float) -> str:
+    """연결선으로만 찾은 칸의 종류. 한 그림이 뚜렷하게 앞설 때만 인정하고 아니면 unknown."""
+    best: dict[str, float] = {}
+    for name, kind in NODE_TEMPLATES.items():
+        if not s.has_template(name):
+            continue
+        t = _bright_template(s, name)
+        h, w = t.shape
+        cx, cy, pad = x * s.scale, y * s.scale, 10 * s.scale
+        bounds = clamp_box(fb, (cx - w / 2 - pad, cy - h / 2 - pad, cx + w / 2 + pad, cy + h / 2 + pad))
+        if not bounds:
+            continue
+        x1, y1, x2, y2 = bounds
+        if y2 - y1 < h or x2 - x1 < w:
+            continue
+        score = float(cv2.matchTemplate(fb[y1:y2, x1:x2], t, cv2.TM_CCOEFF_NORMED).max())
+        best[kind] = max(best.get(kind, 0.0), score)
+    order = sorted(best.items(), key=lambda v: -v[1])
+    if order and order[0][1] >= GUESS_MIN and (len(order) < 2 or order[0][1] - order[1][1] >= GUESS_LEAD):
+        return order[0][0]
+    return "unknown"
 
-    # 열 나누기
-    order = sorted(range(1, len(allnodes)), key=lambda i: allnodes[i].x)
-    columns: list[list[int]] = [[0]]
-    for i in order:
-        if len(columns) > 1 and allnodes[i].x - allnodes[columns[-1][-1]].x < COLUMN_GAP:
-            columns[-1].append(i)
-        else:
-            columns.append([i])
 
-    # 열 누락 검사: 열차 바로 다음 열(지금 갈 수 있는 칸)이 안 잡히면,
-    # 그 다음 열 칸을 '첫 칸'으로 착각해 눌러도 아무 일도 안 일어나는 상태로 무한 반복됨 → 분석 실패로 처리
-    if len(columns) < 2:
-        log.warning("지도 분석: 열차 다음 노드가 없음 → 분석 불가")
-        return None
-    gap = allnodes[columns[1][0]].x - train.x
-    if gap > COLUMN_STEP * 1.5:
-        log.warning("지도 분석: 열차 바로 다음 열이 안 잡힘 (열차→첫 열 %.0fpx, 보통 %dpx) → 분석 불가",
-                    gap, COLUMN_STEP)
-        return None
-
-    # 연결선: 이웃한 열끼리만
-    img = _bright(frame).astype(np.float32)   # 선마다 다시 계산하면 28번×50ms → 한 번만
-    for a_col, b_col in zip(columns, columns[1:]):
-        for a in a_col:
-            for b in b_col:
-                if allnodes[b].x - allnodes[a].x > COLUMN_STEP * 1.5:
-                    continue
-                st = line_strength(img, (allnodes[a].x, allnodes[a].y),
-                                   (allnodes[b].x, allnodes[b].y), s.scale)
-                if st >= LINE_MIN:
-                    allnodes[a].next.append(b)
-
-    # 동적 계획법: best[i] = 노드 i에서 끝까지 갈 때 최고 점수 경로
+def route_gains() -> dict[str, int]:
     from bot import profiles
     if profiles.current().uses_hole:
-        gains = {"event": 100, "battle": 10, "shop": 0, "boss": 0, "train": 0, "abno": -30, "elite": -200}
-    else:
-        gains = {"event": 1}
+        return {"event": 100, "battle": 10, "shop": 0, "boss": 0, "abno": -30, "elite": -200, "unknown": 0}
+    # '?' 개수가 항상 먼저다. 개수가 같을 때만 전투가 적고 쉬운 길을 고른다.
+    return {"event": 1000, "shop": 0, "boss": 0, "battle": -10, "unknown": -10, "abno": -15, "elite": -20}
+
+
+def analyze(s: Screen, frame) -> MapGraph | None:
+    """열차에서 연결선만 따라가며 지도를 복원한다.
+
+    칸은 가로 191.5px, 세로 160px 격자에만 놓인다 (저장 화면 70장, 칸 362개 중 벗어난 칸 0개).
+    그래서 처음 보는 테마팩이라 칸 그림을 몰라도 선이 이어진 격자점이면 칸으로 인정한다.
+    그림은 칸의 종류('?'·전투·상점)를 알아내는 데만 쓴다.
+    """
+    train, found = detect_nodes(s, frame)
+    if train is None:
+        return None
+    fb = _bright(frame)
+    img = fb.astype(np.float32)
+    ox, oy = train.x + TRAIN_TO_NODE_OUT[0], train.y + TRAIN_TO_NODE_OUT[1]
+    cells: dict[tuple[int, int], Node] = {}
+    for n in found:
+        col, row = round((n.x - ox) / GRID_X), round((n.y - oy) / GRID_Y)
+        if col >= 1 and abs(n.x - ox - col * GRID_X) <= SNAP and abs(n.y - oy - row * GRID_Y) <= SNAP:
+            cells.setdefault((col, row), n)
+
+    nodes, columns, index = [train], [[0]], {(0, 0): 0}
+    inferred = 0
+    while True:
+        layer: dict[tuple[int, int], int] = {}
+        for i in columns[-1]:
+            if nodes[i].kind == "boss":
+                continue
+            col, row = next(cell for cell, k in index.items() if k == i)
+            here = (ox + col * GRID_X, oy + row * GRID_Y)
+            for step in (-1, 0, 1):
+                cell = (col + 1, row + step)
+                x, y = ox + cell[0] * GRID_X, oy + cell[1] * GRID_Y
+                if not (90 <= y <= 910 and x <= 1860) or line_strength(img, here, (x, y), s.scale) < LINE_MIN:
+                    continue
+                if cell not in layer:
+                    node = cells.get(cell)
+                    if node is None:
+                        node = Node(x, y, guess_kind(s, fb, x, y), 0.0)
+                        inferred += 1
+                    nodes.append(node)
+                    layer[cell] = index[cell] = len(nodes) - 1
+                nodes[i].next.append(layer[cell])
+        if not layer:
+            break
+        columns.append(list(layer.values()))
+    if len(columns) < 2:
+        return MapGraph(nodes, columns, [], 0)
+
+    # 보스가 보이면 보스까지, 아니면 보이는 마지막 열까지 이어지는 길만 인정한다. 막다른 가짜 칸은 여기서 빠진다.
+    goals = {i for i, n in enumerate(nodes) if n.kind == "boss"} or set(columns[-1])
+    gains = route_gains()
     best: dict[int, int] = {}
-    nxt: dict[int, int | None] = {}
-    for col in reversed(columns):
-        for i in col:
-            gain = gains.get(allnodes[i].kind, 0)
-            cands = [(best[j], j) for j in allnodes[i].next if j in best]
-            if cands:
-                v, j = max(cands, key=lambda c: (c[0], -allnodes[c[1]].y))
-                best[i], nxt[i] = gain + v, j
-            elif col is columns[-1]:
-                best[i], nxt[i] = gain, None
-            # 마지막 열까지 연결되지 않은 후보는 이전 열에서 고려하지 않는다.
-    path, i = [], nxt.get(0)
+    follow: dict[int, int | None] = {}
+    for column in reversed(columns):
+        for i in column:
+            gain = gains.get(nodes[i].kind, 0)
+            options = [(best[j], j) for j in nodes[i].next if j in best]
+            if i in goals:
+                best[i], follow[i] = gain, None
+            elif options:
+                value, j = max(options, key=lambda v: (v[0], -nodes[v[1]].y))
+                best[i], follow[i] = gain + value, j
+    path, i = [], follow.get(0)
     while i is not None:
         path.append(i)
-        i = nxt.get(i)
-    events_on_path = sum(1 for idx in path if allnodes[idx].kind == "event")
-    return MapGraph(allnodes, columns, path, events_on_path)
+        i = follow.get(i)
+    return MapGraph(nodes, columns, path, sum(nodes[i].kind == "event" for i in path), inferred,
+                    any(nodes[i].kind == "boss" for i in path))
 
 
 # ---------------- 경로 기억 (층마다 한 번만 축소·계산) ----------------
@@ -350,6 +387,11 @@ def find_train_in(s: Screen, fb: np.ndarray) -> tuple[float, float, float] | Non
     return match if score >= 0.65 else None
 
 
+def node_in_bounds(x: float, y: float, *, connected=False) -> bool:
+    # 가장자리 UI와 겹치는 좌표는 실제 선이 확인된 경우에만 허용.
+    return 60 <= x <= 1800 and (100 if connected else 140) <= y <= 880
+
+
 def predict_next(s: Screen, frame) -> tuple[float, float, float] | None:
     """기억한 경로의 다음 칸이 지금 화면 어디에 있는지 (x, y, 배율) — 1920 기준."""
     if plan is None or plan.done:
@@ -366,8 +408,10 @@ def predict_next(s: Screen, frame) -> tuple[float, float, float] | None:
         f, (ox, oy) = 1.0, TRAIN_TO_NODE_OUT
     x = m[0] + ox + dx * f
     y = m[1] + oy + dy * f
-    if not (40 <= x <= 1800 and 140 <= y <= 880):   # 화면 밖이면 예측 포기
-        return None
+    if not node_in_bounds(x, y):
+        origin = (m[0] + ox, m[1] + oy)
+        if not node_in_bounds(x, y, connected=True) or line_strength(fb, origin, (x, y), s.scale) < LINE_MIN:
+            return None
     return x, y, f
 
 
@@ -378,7 +422,7 @@ def find_next_zoomed_in_event(s: Screen, frame) -> tuple[float, float] | None:
     if not m:
         return None
     sc = s.scale
-    nx = m[0] + TRAIN_TO_NODE_IN[0] + COLUMN_STEP * ZOOM_IN_FACTOR
+    nx = m[0] + TRAIN_TO_NODE_IN[0] + GRID_X * ZOOM_IN_FACTOR
     bounds = clamp_box(fb, ((nx - 120) * sc, 140 * sc, (nx + 120) * sc, 880 * sc))
     if not bounds:
         return None
@@ -408,7 +452,7 @@ def describe(g: MapGraph) -> str:
             names.append((i, "T" if ci == 0 else f"{chr(64 + ci)}{k + 1}"))
     label = dict(names)
     kinds = {"event": "?", "battle": "전투", "shop": "상점", "boss": "보스",
-             "train": "열차", "abno": "환상체", "elite": "정예"}
+             "train": "열차", "abno": "환상체", "elite": "정예", "unknown": "미상"}
     lines = []
     for ci, col in enumerate(g.columns):
         cells = [f"{label[i]}({kinds.get(g.nodes[i].kind, g.nodes[i].kind)})→"

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 import config
 from bot import diagnostics
-from bot import controls, ocr, profiles
+from bot import codes, controls, ocr, profiles
 from bot.screen import Screen
 
 log = logging.getLogger("events")
@@ -194,7 +194,7 @@ def choose(s: Screen) -> bool:
     for sc, why, c in scored:
         log.info("  선택지 %5d %-14s | %s | %s", sc, why, c.title, " / ".join(c.hints))
     if chosen is None:
-        log.warning("이벤트: 안전한 선택지 미확인 → 재판독 대기")
+        codes.report("EVT-201", "읽은 선택지 %d개", len(choices))
         return False
     log.info("이벤트: '%s' 선택", chosen.title)
 
@@ -244,5 +244,5 @@ def choose(s: Screen) -> bool:
         if found:
             click(max(found, key=lambda c: _similarity(chosen.title, c.title)))
             return True
-    log.warning("이벤트: 고른 선택지를 다시 못 찾음")
+    codes.report("EVT-202", "%s", chosen.title)
     return False

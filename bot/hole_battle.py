@@ -11,7 +11,7 @@ from typing import Callable
 
 import numpy as np
 
-from bot import controls, digits, mapgraph, ocr, shop, theme
+from bot import codes, controls, digits, mapgraph, ocr, shop, theme
 from bot.imgio import clamp_box, crop_box
 from bot.screen import WAIT_POLL, Screen, change
 from bot.states import State, is_state
@@ -238,11 +238,11 @@ def prepare_double_team(s: Screen, frame, team: tuple[str, ...] | None = None) -
         reset = next((line for line in ocr.read_bright(frame, [v * s.scale for v in (1590, 685, 1845, 752)])
                       if "선택초기화" in ocr.squash(line.text)), None)
         if reset is None:
-            raise RuntimeError("쌍구멍런 전투 편성에서 ‘선택 초기화’를 찾을 수 없습니다.")
+            raise codes.fail("BTL-901", "‘선택 초기화’를 찾을 수 없음")
         controls.click_at(s.region, reset.cx / s.scale, reset.cy / s.scale, 130, 36, delay=0.4)
         frame = s.grab()
         if _team_count(s, frame) != 0:
-            raise RuntimeError("쌍구멍런 전투 편성을 초기화하지 못했습니다.")
+            raise codes.fail("BTL-901", "편성을 초기화하지 못함")
         for name in team:
             x, y, _ = TEAM_CARDS[name]
             controls.click_at(s.region, x, y, 100, 100, delay=0.3)
@@ -254,14 +254,14 @@ def prepare_double_team(s: Screen, frame, team: tuple[str, ...] | None = None) -
             frame = s.grab()
         else:
             if _team_count(s, frame) != len(team) or _selected_names(s, frame) != wanted:
-                raise RuntimeError("쌍구멍런 전투 편성의 수감자 선택을 확인할 수 없습니다.")
+                raise codes.fail("BTL-901", "수감자 선택을 확인할 수 없음")
     _double_portraits.clear()
     for name in team:
         _, _, x = TEAM_CARDS[name]
         portrait = crop_box(frame, [v * s.scale for v in (x - 14, 964, x + 14, 992)])
         if not portrait.size or portrait.max(axis=2).std() < 1:
             _double_portraits.clear()
-            raise RuntimeError("쌍구멍런 편성 초상화가 비어 있어 전투 시작을 중단했습니다.")
+            raise codes.fail("BTL-901", "편성 초상화가 비어 있음")
         _double_portraits[name] = portrait.max(axis=2)
     log.info("쌍구멍런 전투 편성: %s", ", ".join(team))
 
@@ -408,16 +408,16 @@ def _click_menu_text(s: Screen, words: tuple[str, ...], box) -> bool:
 def retry_stage(s: Screen, reason: str) -> None:
     floor = shop.current_floor()
     if not floor or floor < 1:
-        raise RuntimeError("층을 확인하지 못해 재도전을 중단합니다.")
+        raise codes.fail("BTL-903", "층을 확인하지 못함")
     retries = theme.run.stage_retries
     count = retries.get(floor, 0) + 1
     if count > MAX_STAGE_RETRIES:
-        raise RuntimeError(f"{floor}층 스테이지 재도전 한도 초과 ({reason}).")
-    log.warning("쌍구멍런 전투: %s → 스테이지 재도전 (%d층 %d/%d회)", reason, floor, count, MAX_STAGE_RETRIES)
+        raise codes.fail("BTL-903", "%d층 재도전 한도 초과 (%s)", floor, reason)
+    codes.report("BTL-201", "%s (%d층 %d/%d회)", reason, floor, count, MAX_STAGE_RETRIES)
     s.focus()
     controls.press("esc", delay=0.8)
     if not _click_menu_text(s, ("스테이지재도전", "재도전"), (560, 300, 1360, 800)):
-        raise RuntimeError("ESC 메뉴에서 ‘스테이지 재도전’을 찾을 수 없습니다.")
+        raise codes.fail("BTL-903", "ESC 메뉴에서 ‘스테이지 재도전’을 찾을 수 없음")
     retries[floor] = count
     confirmed = False
     for _ in range(12):
@@ -432,7 +432,7 @@ def retry_stage(s: Screen, reason: str) -> None:
             continue
         if is_state(s, State.BATTLE_PREP, frame) and is_turn_one(s, frame):
             return
-    raise RuntimeError("스테이지 재도전 후 화면 전환을 확인하지 못했습니다.")
+    raise codes.fail("BTL-903", "재도전 뒤 화면 전환을 확인하지 못함")
 
 
 def run_double_turn(s: Screen) -> None:
@@ -453,7 +453,7 @@ def _run_double_turn(s: Screen) -> None:
     turn_one = is_turn_one(s, frame)
     team = tuple(_double_portraits)
     if not team:
-        raise RuntimeError("쌍구멍런 전투에서 편성 초상화 기준을 찾을 수 없습니다. 전투 편성 화면부터 시작해 주세요.")
+        raise codes.fail("BTL-901", "편성 초상화 기준이 없음")
     positions = {name: match_portrait(s, frame, _double_portraits[name]) for name in team}
     if any(point is None for point in positions.values()):
         controls.park(s.region)
@@ -466,9 +466,9 @@ def _run_double_turn(s: Screen) -> None:
         if solo != PORTRAIT_DEFAULT:
             positions["파우스트"] = solo
     if any(point is None for point in positions.values()):
-        raise RuntimeError("쌍구멍런 전투 화면에서 출전 수감자의 초상화를 확인할 수 없습니다.")
+        raise codes.fail("BTL-901", "전투 화면에서 초상화를 확인할 수 없음")
     if len(team) == 2 and abs(positions[team[0]][0] - positions[team[1]][0]) < 60:
-        raise RuntimeError("쌍구멍런 전투에서 두 수감자의 초상화가 같은 위치로 인식되었습니다.")
+        raise codes.fail("BTL-901", "두 초상화가 같은 위치로 인식됨")
 
     if not turn_one and not boss and floor is not None and 1 <= floor <= 3:
         retry_stage(s, "1~3층 전투가 1턴에 끝나지 않음")
@@ -497,7 +497,7 @@ def _run_double_turn(s: Screen) -> None:
                     break
                 time.sleep(0.2)
             if card is None:
-                raise RuntimeError(f"쌍구멍런 전투에서 {name}의 ‘구멍’ E.G.O 카드를 찾을 수 없습니다.")
+                raise codes.fail("BTL-902", "%s의 ‘구멍’ 카드를 찾을 수 없음", name)
             chance = read_corrosion_chance(s, s.grab(), card)
             if chance is not None:          # 가이드: 침식확률 75~100%는 그냥 발동, 0~25%는 오버클록
                 awake = chance >= 75
@@ -512,7 +512,7 @@ def _run_double_turn(s: Screen) -> None:
                 controls.park(s.region)          # 스킬 설명창(마우스 올림)이 가려서 못 읽을 수 있음
                 time.sleep(0.6)
             if not any(is_state(s, State.BATTLE_PREP, fast=fast) is True for fast in (True, False)):
-                raise RuntimeError(f"{name}의 구멍을 고른 뒤 전투 준비 화면으로 돌아오지 못했습니다.")
+                raise codes.fail("BTL-902", "%s의 구멍을 고른 뒤 돌아오지 못함", name)
 
         if corroded and len(team) == 1:
             controls.press("p", delay=0.3)
@@ -537,12 +537,12 @@ def _run_double_turn(s: Screen) -> None:
                     break
             else:
                 s.save_debug("double_hole_ego_not_queued")
-                log.warning("쌍구멍런 전투: 드래그 연결 실패 → 집중 전투 방식(슬롯 클릭 + 적 슬롯 드래그) 시도")
+                codes.report("BTL-202")
                 if _connect_by_focus(s, px):
                     log.info("쌍구멍런 전투: 집중 전투 방식으로 연결 확인 (START 켜짐)")
                 else:
                     s.save_debug("double_hole_connect_failed")
-                    raise RuntimeError("구멍 E.G.O.를 연결하지 못했습니다 (START가 켜지지 않음).")
+                    raise codes.fail("BTL-902", "START가 켜지지 않음")
 
         else:
             controls.click_at(s.region, px, LOWER_SKILL_Y, 24, 18, delay=0.15)
@@ -550,4 +550,4 @@ def _run_double_turn(s: Screen) -> None:
     controls.press("enter", delay=0.2)
     if _wait_prep_gone(s, 1.5) or (_click_start_gear(s) and _wait_prep_gone(s, 2.5)):
         return
-    raise RuntimeError("쌍구멍런 전투에서 구멍을 지정했지만 턴 시작을 확인할 수 없습니다.")
+    raise codes.fail("BTL-902", "구멍을 지정했지만 턴 시작을 확인할 수 없음")

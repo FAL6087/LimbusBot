@@ -16,7 +16,7 @@ if getattr(sys, "frozen", False):
     os.chdir(BASE)
 
 import config
-from bot import diagnostics
+from bot import codes, diagnostics
 
 if not getattr(sys, "frozen", False) or (BASE / "templates" / "elements.json").is_file():
     config.TEMPLATE_DIR = BASE / "templates"
@@ -111,12 +111,22 @@ class QHandler(logging.Handler):
         self.messages.put(("log", (record.levelno, self.format(record))))
 
 
+class ScreenFormatter(logging.Formatter):
+    """실행기 로그 창: 시각  [코드] 내용"""
+
+    def format(self, record):
+        code = getattr(record, "code", None)
+        return (f"{time.strftime('%H:%M:%S', time.localtime(record.created))}  "
+                + (f"[{code}] " if code else "") + record.getMessage())
+
+
 def error_reason(exc):
+    if isinstance(exc, codes.BotError):
+        detail = f" ({exc.detail})" if exc.detail else ""
+        return f"{exc.info.title}{detail}. {exc.info.guide}".strip() + f" [{exc.code}]"
     message = str(exc).strip()
     if "창을 찾을 수 없" in message:
         return "게임 창을 찾을 수 없어 실행을 중단했습니다."
-    if "no-korean-ocr" in message:
-        return "Windows 한국어 OCR 엔진을 시작할 수 없습니다."
     if isinstance(exc, ModuleNotFoundError):
         return f"실행 모듈을 불러올 수 없습니다. ({exc.name})"
     if isinstance(exc, KeyError) and exc.args and "템플릿" in str(exc.args[0]):
@@ -145,7 +155,7 @@ class App:
         self._layout()
 
         self.handler = QHandler(self.messages)
-        self.handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
+        self.handler.setFormatter(ScreenFormatter())
         self.file_handler = diagnostics.text_log(BASE / "bot.log")
         logger = logging.getLogger()
         self.previous_level = logger.level
@@ -373,11 +383,27 @@ class App:
             if self.phase != phase:
                 self.phase = phase
                 self.render_status()
+            self._show_progress()
         elapsed = int(time.monotonic() - self.started) if self.started is not None else self.elapsed
         minutes, seconds = divmod(elapsed, 60)
         hours, minutes = divmod(minutes, 60)
         self.clock.itemconfigure(self.clock_value, text=f"{hours:02}:{minutes:02}:{seconds:02}")
         self.root.after(100, self.poll)
+
+    def _show_progress(self):
+        """설명 줄에 지금까지의 진행을 한 줄로 보여 준다."""
+        info = diagnostics.status()
+        if not info:
+            return
+        where = " ".join(p for p in (f"{info['floor']}층" if info["floor"] else "", info["stage"] or "") if p)
+        parts = [f"완료 {info['runs_done']}판"]
+        if info["defeats"]:
+            parts.append(f"패배 {info['defeats']}판")
+        parts += [where] if where else []
+        parts += [f"경고 {info['warnings']}", f"오류 {info['errors']}"]
+        text = "  ·  ".join(parts)
+        if self.description.cget("text") != text:
+            self.description.configure(text=text)
 
     def start(self):
         if self.thread is not None:
@@ -434,6 +460,7 @@ class App:
         self.reason = reason
         archive = getattr(self, "diagnostic_archive", None)
         if archive:
+            self._append(logging.INFO, f"{time.strftime('%H:%M:%S')}  종료 보고서  debug/최근보고서.md")
             self._append(logging.INFO, f"{time.strftime('%H:%M:%S')}  진단 파일  debug/{archive}")
         self.root.deiconify()
         self.render_status()

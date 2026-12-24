@@ -26,7 +26,7 @@ import pygetwindow as gw
 import logging
 
 import config
-from bot import diagnostics
+from bot import codes, diagnostics
 
 log = logging.getLogger("screen")
 
@@ -106,7 +106,7 @@ class Screen:
             if os.environ.get("LIMBUS_OFFLINE") == "1":
                 w0, h0 = config.BASE_RESOLUTION
                 return {"left": 0, "top": 0, "width": w0, "height": h0}
-            raise RuntimeError(f"'{config.WINDOW_TITLE}' 창을 찾을 수 없습니다.")
+            raise codes.fail("SYS-901", "'%s' 창이 없음", config.WINDOW_TITLE)
         w = wins[0]
         self._hwnd = w._hWnd
         # 창 모드면 제목 표시줄·테두리가 있으므로 '게임 화면 부분(클라이언트 영역)'만 씀
@@ -122,8 +122,7 @@ class Screen:
                 region = {"left": pt.x, "top": pt.y, "width": rc.right, "height": rc.bottom}
                 ratio = rc.right / rc.bottom
                 if abs(ratio - 16 / 9) > 0.03:
-                    log.warning("게임 화면 비율이 16:9가 아님 (%dx%d) → 인식이 어긋날 수 있음. 게임 해상도를 16:9로 맞춰주세요",
-                                rc.right, rc.bottom)
+                    codes.report("SYS-203", "%dx%d", rc.right, rc.bottom)
                 return region
         except Exception:  # noqa: BLE001
             pass
@@ -192,11 +191,16 @@ class Screen:
         if self._hwnd is not None and time.monotonic() - self._window_checked > 1.0:
             self._window_checked = time.monotonic()
             if not ctypes.windll.user32.IsWindow(self._hwnd):
-                raise RuntimeError("게임 창을 찾을 수 없습니다.")
-        try:
-            shot = np.array(self._sct.grab(self.region))
-        except mss.exception.ScreenShotError as exc:
-            raise RuntimeError(f"게임 화면 캡처 실패: {exc}") from exc
+                raise codes.transient("CAP-202")
+        for wait in (0.1, 0.4, None):
+            try:
+                shot = np.array(self._sct.grab(self.region))
+                break
+            except mss.exception.ScreenShotError as exc:
+                # 화면 잠금, 권한 확인 창, 디스플레이 전환 중에는 잠깐 실패한다.
+                if wait is None:
+                    raise codes.transient("CAP-201", "%s", exc) from exc
+                time.sleep(wait)
         frame = cv2.cvtColor(shot, cv2.COLOR_BGRA2BGR)
         if config.DEBUG:
             self._last_frame = frame

@@ -60,6 +60,50 @@ class DiagnosticsTest(unittest.TestCase):
             self.assertNotEqual(last["session"], summary["session"])
             self.assertNotIn("screens", " ".join(z.namelist()))
 
+
+    def test_issue_photos_and_exit_flush(self):
+        import time
+        from bot.frame_watch import FrameWatch
+        from unittest.mock import Mock
+        runner = Mock()
+        frame = np.full((32, 48, 3), 30, np.uint8)
+        self.enterContext(patch("bot.frame_watch.mss.mss"))
+        self.enterContext(patch.object(FrameWatch, "capture", return_value=frame))
+        diagnostics.start("normal")
+        diagnostics.watch_game(runner)
+        session = diagnostics._current
+        deadline = time.monotonic() + 3
+        while not session.watch.recent and time.monotonic() < deadline:
+            time.sleep(.01)
+        self.assertTrue(session.watch.recent)
+        logging.getLogger("map").warning("test warning")
+        logging.getLogger("shop").error("test error")
+        diagnostics.failure(RuntimeError("test fatal"))
+        diagnostics.finish()
+        with ZipFile(self.root / "최근오류.zip") as bundle:
+            events = [name for name in bundle.namelist() if name.endswith("event.json")]
+            self.assertEqual(len(events), 3)
+            for name in events:
+                row = json.loads(bundle.read(name))
+                self.assertLess(row["frames"]["before"], 0)
+                self.assertGreaterEqual(row["frames"]["after"], 2)
+                for key in ("before", "at", "after"):
+                    self.assertTrue(bundle.read(row["incident"] + "/" + key + ".jpg"))
+
+    def test_incident_expiry_and_missing(self):
+        from bot.frame_watch import FrameWatch
+        from unittest.mock import Mock
+        session = Mock(folder=self.root)
+        w = FrameWatch(Mock(), session)
+        for i in range(61):
+            w.request(3*i, {"incident": f"incidents/{i:08d}"})
+            w.process(3*i, None)
+            w.process(3*i + 2, None)
+        self.assertEqual(len(list(self.root.rglob("event.json"))), 60)
+        self.assertFalse((self.root / "incidents/00000000").exists())
+        event = json.loads((self.root / "incidents/00000060/event.json").read_text("utf8"))
+        self.assertIsNone(event["frames"]["before"])
+
     def test_trace_rotation_and_heartbeat(self):
         diagnostics.start("hard")
         session = diagnostics._current

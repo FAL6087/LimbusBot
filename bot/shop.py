@@ -1,6 +1,6 @@
 """상점 (노말·하드 공통). 사용자 규칙 2026-11-30.
 
-1) 구매: 코스트가 200 이상인 동안 화상 기프트 구매 (편린이 없으면 3·4등급 재료도 구매). 높은 등급부터.
+1) 구매: 코스트가 200 이상인 동안 화상 기프트 구매 (편린이 없으면 3등급 재료도 구매). 높은 등급부터.
 2) 새로고침: 코스트가 200 이상이면 새로고침 (무료 일반 새로고침이 있으면 그것 먼저, 그다음 화상 키워드 새로고침) → 1)
    코스트가 200 밑이면 멈춤 (남은 돈은 보관).
 3) 합성: 더 이상 합성할 수 없을 때까지 (bot/fusion.py: 불꽃의 편린 최우선 → 조합식 → 3등급 → 업화 → 2·1등급)
@@ -22,7 +22,7 @@ import numpy as np
 
 import config
 from bot import diagnostics
-from bot import controls, fusion, gifticon, ocr
+from bot import codes, controls, fusion, gifticon, ocr
 from bot.screen import Screen
 
 log = logging.getLogger("shop")
@@ -61,7 +61,7 @@ def wanted_keywords() -> list[str]:
     # 사용자 결정 (2026-11-30): 진동은 무시, 모든 층에서 화상에만 투자
     return ["burn"]
 BUY_BURN_MIN = 100                        # 화상 기프트 구매 최소 코스트 (1코스트 화상도 놓치지 않고 구매)
-BUY_MIN = 200                             # 새로고침·편린 재료(비화상 3·4등급) 구매 최소 코스트
+BUY_MIN = 200                             # 새로고침·편린 재료(비화상 3등급) 구매 최소 코스트
 MAX_REFRESH = 10                          # 안전장치
 MAX_PAID_REFRESH = 2                      # 코스트를 쓰는 새로고침은 상점마다 최대 2번 (사용자 결정 2026-11-30)
 UPGRADE_FROM_FLOOR = 4                    # 강화는 4층부터
@@ -85,11 +85,13 @@ class RunShop:
     bought: list[Bought] = field(default_factory=list)       # 이번 판에 산 기프트 (아이콘 포함)
     upgraded: list[np.ndarray] = field(default_factory=list)  # 이번 판에 ++ 강화한 기프트 (강화 창 아이콘)
     last_junk_tiers: list[int] = field(default_factory=list)  # 직전 합성 후 남은 잡동사니 등급
+    paid: int = 0                                             # 이번 상점에서 쓴 유료 새로고침 횟수
 
     def reset(self) -> None:
         self.bought.clear()
         self.upgraded.clear()
         self.last_junk_tiers.clear()
+        self.paid = 0
 
 
 run = RunShop()
@@ -97,6 +99,11 @@ run = RunShop()
 
 def reset() -> None:
     run.reset()
+
+
+def new_visit() -> None:
+    """새 상점에 들어갈 준비. 같은 상점에서 오류로 다시 시작할 때는 부르지 않는다."""
+    run.paid = 0
 
 
 # ---------------- 도우미 ----------------
@@ -243,13 +250,13 @@ def burn_left(s: Screen) -> list[Item]:
 
 
 def buy_priority(s: Screen, allow_shard: bool = True,
-                 needed_tiers: set[int] | tuple[int, ...] = (3, 4)) -> set[int]:
+                 needed_tiers: set[int] | tuple[int, ...] = (3,)) -> set[int]:
     """화상 기프트 우선 구매(>= 100). 부족한 조합식 재료를 최우선으로, 편린 재료는 allow_shard=True이고 코스트 >= 200일 때만."""
     from bot import theme
     done: set[int] = set()                # 이번 진열에서 산 칸 / 비싸서 못 산 칸 (새로고침하면 새로 시작)
     failed: set[int] = set()              # 코스트 부족 등으로 못 산 칸 → 같은 진열에서 재시도 방지
     kws = wanted_keywords()
-    tier_set = set(needed_tiers)
+    tier_set = set(needed_tiers) & {1, 2, 3}
     shelf: list[Item] | None = None       # 같은 진열판은 한 번만 OCR 스캔 (매 구매마다 재스캔 제거)
 
     for _ in range(8):
@@ -341,7 +348,7 @@ def keyword_refresh(s: Screen, kw: str = "burn") -> bool:
     _shot(s, "2_popup")                   # 키워드 선택 창 (가격 표시 확인)
     title = _text(s, (560, 140, 1140, 220))
     if "키워드" not in title and "새로고침" not in title:
-        log.warning("상점: 키워드 새로고침 창이 안 열림 (%s) → 중단", title[:20])
+        codes.report("SHP-201", "읽은 제목 %s", title[:20] or "없음")
         return False
     pos = fusion_ui.KW_POS.get(kw, BTN["kw_burn"][:2])
     controls.click_at(s.region, *pos, 150, 180, delay=0.3)
@@ -371,13 +378,14 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
     """더 이상 합성할 수 없을 때까지 합성 (판단: bot/fusion.py, 화면: bot/fusion_ui.py)."""
     from bot import fusion_ui, theme
     if not fusion_ui.is_open(s) and not fusion_ui.open_window(s):
-        log.warning("합성: 합성 창이 안 열림 → 건너뜀")
+        codes.report("FUS-205")
         return
     try:
         # 키워드를 고르기 전에는 목록 위에 '키워드를 선택해주세요' 안내가 덮여 있어서 목록을 못 읽음 → 화상부터 고름
         fusion_ui.select_keyword(s, "burn")
         exhausted: set[int] = set()
         cached: tuple[list, list] | None = None
+        slot_retry = False
         fused = 0
         for _ in range(MAX_FUSIONS + 4):
             if fused >= MAX_FUSIONS:
@@ -387,9 +395,16 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
             owned = [fusion.Gift(i, it.tier, it.kw) for i, it in enumerate(items)]
             recs = [fusion.Gift(i, it.tier, "burn") for i, it in enumerate(recipes)]
             names = set(theme.run.owned)
-            junk = [g for g in owned if g.kw != "burn"]
+            clipped = [i for i, it in enumerate(items) if not fusion_ui.badge_visible(it.y)]
+            if clipped and not recipes:
+                codes.report("FUS-101", "%s", [(items[i].view, items[i].x, items[i].y, items[i].tier) for i in clipped])
+                owned = [g for g in owned if g.slot not in clipped]
+            junk = [g for g in owned if fusion.burn_fodder(g.tier, g.kw)]
+            protected = [(it.view, it.x, it.y, it.kw) for it in items if it.tier == 4]
+            if protected:
+                log.info("합성: IV 재료 제외 (화면, x, y, 배지) %s", protected)
             log.info("합성: 보유 %d개 (화상 %d, 잡동사니 %d: %s), 합성 가능 조합식 %d개, 편린 %s",
-                     len(owned), len(owned) - len(junk), len(junk),
+                     len(owned), sum(g.kw == "burn" for g in owned), len(junk),
                      "".join(f"{'I' * g.tier if g.tier < 4 else 'IV'} " for g in sorted(junk, key=lambda g: -g.tier)).strip(),
                      len(recs), "있음" if fusion.has(names, fusion.SHARD) else "없음")
             plan = fusion.next_plan(owned, recs, names, last_floor, exhausted=exhausted)
@@ -402,7 +417,23 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
             name = fusion_ui.run_plan(s, plan, items, recipes)
             if name == fusion_ui.EXHAUSTED:
                 exhausted.add(fusion.result_tier(plan.score))
-                cached = (items, recipes)
+                # 선택 해제 후 스크롤 위치와 아이콘이 바뀔 수 있다.
+                if any(it.view > 0 for it in items):
+                    fusion_ui.reset_view()
+                else:
+                    cached = (items, recipes)
+                continue
+            if name == fusion_ui.STALE_SLOT:
+                run.last_junk_tiers = [g.tier for g in junk]
+                if slot_retry or not fusion_ui.is_open(s):
+                    break
+                slot_retry = True
+                # 부분 선택은 예상 등급 0으로도 남아 있을 수 있어 창을 다시 연다.
+                fusion_ui._at(s, "close", 0.7)
+                if fusion_ui.is_open(s) or not fusion_ui.open_window(s):
+                    break
+                fusion_ui.select_keyword(s, "burn")
+                codes.report("FUS-102")
                 continue
             if name is None:
                 run.last_junk_tiers = [g.tier for g in junk]
@@ -484,7 +515,7 @@ def upgrade_burn(s: Screen) -> None:
     _at(s, "upgrade", 0.8)
     title = _text(s, (650, 100, 1270, 210))
     if "강화" not in title and _upg_cost(s) is None:
-        log.warning("강화: 강화 창이 안 열림 (%s) → 건너뜀", title[:20])
+        codes.report("UPG-201", "읽은 제목 %s", title[:20] or "없음")
         return
     from bot import fusion_ui, theme
     pages = 0
@@ -537,10 +568,17 @@ def upgrade_burn(s: Screen) -> None:
             log.info("강화: %d등급 화상 기프트 ++ 못 함 (코스트 부족 또는 이미 강화됨) → 다음 후보", t)
             _at(s, "upg_cancel", 0.5)
             continue
-        if verified:
-            run.upgraded.append(snap)
+        if not verified:
+            codes.report("UPG-202", "%s", name or t)
+            if config.DEBUG:
+                diagnostics.evidence("unverified", s.grab(), category="upgrade")
+            break
+        run.upgraded.append(snap)
         log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, before, after)
     _at(s, "close", 0.6)
+    # 첫 닫기가 강화 확인 팝업만 취소한 경우, 강화 창이 남았는지 확인한다.
+    if "강화" in _text(s, (650, 100, 1270, 210)):
+        _at(s, "close", 0.6)
 
 
 # ---------------- 상점 전체 흐름 ----------------
@@ -569,7 +607,7 @@ def _leave_shop(s: Screen) -> None:
             return
         if not attempt:
             close_popup(s)
-    log.warning("상점 나가기 확인 창을 찾지 못함")
+    codes.report("SHP-203")
 
 
 def on_shop(s: Screen, leave: bool = True) -> None:
@@ -583,7 +621,6 @@ def on_shop(s: Screen, leave: bool = True) -> None:
     log.info("상점: %s층, 코스트 %s, 살 키워드 %s", floor if floor else "?", cost(s),
              " → ".join(KO[k] for k in wanted_keywords()))
     buy_priority(s, allow_shard=False)
-    paid = 0
     for i in range(MAX_REFRESH):
         close_popup(s)
         c = cost(s)
@@ -595,14 +632,14 @@ def on_shop(s: Screen, leave: bool = True) -> None:
             log.info("상점: 무료 일반 새로고침 (%d번째)", i + 1)
             _refresh_display(s, "refresh", s.grab())
         else:
-            if paid >= MAX_PAID_REFRESH:
+            if run.paid >= MAX_PAID_REFRESH:
                 log.info("상점: 유료 새로고침 %d번 다 씀 → 멈춤", MAX_PAID_REFRESH)
                 break
             price = _price(s, KW_REFRESH_PRICE_BOX)
             if price is None or not 0 < price < 1000:
-                log.warning("키워드 새로고침 가격 미확인 → 중단")
+                codes.report("SHP-202", "읽은 값 %s", price)
                 break
-            paid += 1
+            run.paid += 1
             # 새로고침 후에도 200 이상 남아야 나온 화상 기프트를 살 수 있음 (실측: 223에서 210 새로고침 → 13, 살 돈 없음)
             if c - price < BUY_MIN:
                 log.info("상점: 새로고침(%d) 하면 %d만 남음 < %d → 새로고침 멈춤", price, c - price, BUY_MIN)
@@ -717,7 +754,7 @@ def fuse_hole(s: Screen, floor: int | None, *, groups=fusion.HOLE_TARGET_GROUPS,
     if cur_kw is None:
         return
     if not fusion_ui.is_open(s) and not fusion_ui.open_window(s):
-        log.warning("구멍런 합성: 합성 창이 안 열림 → 건너뜀")
+        codes.report("FUS-205", "구멍런")
         return
     try:
         fusion_ui.select_keyword(s, cur_kw)
@@ -783,7 +820,7 @@ def upgrade_hole(s: Screen, floor: int | None, *, reserve=None,
     _at(s, "upgrade", 0.8)
     title = _text(s, (650, 100, 1270, 210))
     if "강화" not in title and _upg_cost(s) is None:
-        log.warning("구멍런 강화: 강화 창이 안 열림 → 건너뜀")
+        codes.report("UPG-201", "구멍런")
         return
     try:
         sc = s.scale
@@ -901,7 +938,7 @@ def double_party(s: Screen) -> None:
 
     frame = s.grab()
     if not is_state(s, State.SHOP, frame):
-        raise RuntimeError("쌍구멍런 상점의 편성 버튼을 확인할 수 없습니다.")
+        raise codes.fail("SHP-901", "편성 버튼을 확인할 수 없음")
     _at(s, "party", 0.6)
     frame = s.grab()
     if not is_state(s, State.TEAM_SELECT, frame):
@@ -910,15 +947,15 @@ def double_party(s: Screen) -> None:
             _at(s, "leave_ok", 0.65)
             frame = s.grab()
     if not is_state(s, State.TEAM_SELECT, frame):
-        raise RuntimeError("상점에서 뫼르소를 추가할 편성 화면을 확인할 수 없습니다.")
+        raise codes.fail("SHP-901", "편성 화면을 확인할 수 없음")
     footer = ocr.read_bright(frame, [v * s.scale for v in (1540, 820, 1880, 975)])
     confirm = next((ln for ln in footer if ocr.squash(ln.text) in ("확인", "편성완료", "편성확정")), None)
     if confirm is None:
-        raise RuntimeError("뫼르소 상점 편성 화면의 확인 버튼을 찾을 수 없습니다.")
+        raise codes.fail("SHP-901", "확인 버튼을 찾을 수 없음")
     hole_battle.prepare_double_team(s, frame, ("파우스트", "뫼르소"))
     controls.click_at(s.region, confirm.cx / s.scale, confirm.cy / s.scale, 140, 55, delay=0.7)
     if not is_state(s, State.SHOP):
-        raise RuntimeError("뫼르소 추가 후 상점으로 돌아왔는지 확인할 수 없습니다.")
+        raise codes.fail("SHP-901", "편성 뒤 상점으로 돌아오지 못함")
 
 
 def on_shop_double_hole(s: Screen, floor: int | None, *, leave: bool) -> None:
@@ -948,7 +985,7 @@ def on_shop_double_hole(s: Screen, floor: int | None, *, leave: bool) -> None:
     if party_due:
         available = cost(s)
         if available is None or available < reserve:
-            raise RuntimeError("4층 보스전 준비에 필요한 편성·회복 코스트 200을 확인할 수 없습니다.")
+            raise codes.fail("SHP-902", "필요 %d, 보유 %s", reserve, available)
         double_party(s)
     if needs_heal:
         heal_sp_hole(s, floor, early=True, steps=1 if not duo else 2)

@@ -22,7 +22,7 @@ import config  # noqa: E402
 
 MARK = Path(config.DEBUG_DIR) / "check_mark.json"
 LOG = ROOT / "bot.log"
-WARN = re.compile(r"실패|못 |안 뜸|없음 →|모름|모르는|오류|정체|대기\b|Traceback|Error|클릭 실패")
+WARN = re.compile(r"\| (?:경고|오류|중단) \||Traceback|Error")
 
 
 def launcher_alive() -> bool:
@@ -66,14 +66,14 @@ def main() -> None:
     lines = LOG.read_text(encoding="utf-8", errors="replace").splitlines() if LOG.exists() else []
     start = mark.get("log_line", 0)
     if show_all or start > len(lines):
-        starts = [i for i, l in enumerate(lines) if "매크로 시작" in l or ("[app]" in l and "시작" in l)]
+        starts = [i for i, l in enumerate(lines) if "진단 시작" in l]
         start = starts[-1] if starts else 0
     new = lines[start:]
     age = now - LOG.stat().st_mtime if LOG.exists() else None
     running = bool(lines) and "종료" not in lines[-1] and age is not None and age < 90
     print(f"로그: 새 줄 {len(new)}개, 마지막 기록 {age:.0f}초 전 → 매크로 {'돌아가는 중' if running else '멈춰 있음'}"
           if age is not None else "로그 없음")
-    states = [l for l in new if "상태:" in l]
+    states = [l for l in new if "화면: " in l]
     warns = [l for l in new if WARN.search(l)]
     if states:
         print(f"  화면 전환 {len(states)}번. 마지막 5개:")
@@ -84,7 +84,7 @@ def main() -> None:
         for l in warns[-12:]:
             print("    " + l)
     # 같은 줄 반복(막힘) 감지: 마지막 30줄에서 시각을 뺀 내용이 얼마나 반복되는지
-    tail = [re.sub(r"^(?:\d{4}-\d{2}-\d{2} )?\d\d:\d\d:\d\d(?:\.\d+)? ", "", l) for l in new[-30:]]
+    tail = [re.sub(r"^\d{4}-\d{2}-\d{2} \d\d:\d\d:\d\d\.\d+ \| ", "", l) for l in new[-30:]]
     if tail:
         top = max(set(tail), key=tail.count)
         if tail.count(top) >= 4:

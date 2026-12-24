@@ -18,7 +18,7 @@ from bot.imgio import crop_box, imwrite_unicode
 import cv2
 
 import config
-from bot import controls, mapgraph, profiles
+from bot import codes, controls, mapgraph, profiles
 from bot.screen import Match, Screen
 
 log = logging.getLogger("theme")
@@ -85,7 +85,11 @@ class RunState:
     packs: dict[int, str] = field(default_factory=dict)
     owned: set[str] = field(default_factory=set)   # 이번 판에 테마팩 보상으로 고른 필수 기프트
 
+    arriving: int | None = None    # 팩을 고른 뒤 도착을 기다리는 층. 새 지도가 뜰 때까지 이전 층 지도가 남아 있다.
+    arrived_at: float = 0.0        # 팩을 고른 시각 (monotonic)
+
     def start_new_run(self) -> None:
+        self.arriving = None
         self.floor = 1
         self.stage_retries.clear()
         self.refreshes.clear()
@@ -292,7 +296,7 @@ def on_theme_pack(s: Screen) -> None:
     """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 가장 왼쪽."""
     profile = profiles.current()
     if profile.strategy == "double_hole" and run.floor is not None and run.floor > profile.max_floor:
-        raise RuntimeError("쌍구멍런 5층 이후에 테마팩 선택 화면이 열렸습니다. 탐사 종료 여부를 확인해 주세요.")
+        raise codes.fail("THM-901")
     frame = _fresh_frame(s)
     floor = detect_floor(s, frame)
     want = profile.floor_difficulty(floor)
@@ -355,7 +359,7 @@ def on_theme_pack(s: Screen) -> None:
     if bx is None:
         if not (current_difficulty(s, frame) or ocr_floor(frame, FLOOR_TITLE_BOX, s.scale, quiet=True)):
             return
-        log.warning("테마팩: 팩 이름을 못 읽음 → 가장 왼쪽 기본 위치 사용")
+        codes.report("THM-201")
         bx = 350.0
     x1, y1 = controls.to_screen(s.region, bx, PACK_GRAB_Y)
     x2, y2 = controls.to_screen(s.region, bx, PACK_GRAB_Y + PACK_DRAG_DY)
@@ -368,10 +372,11 @@ def on_theme_pack(s: Screen) -> None:
                 run.packs[floor] = chosen
         elif run.floor is not None:
             run.floor += 1
+        run.arriving, run.arrived_at = floor, time.monotonic()
         mapgraph.reset_plan()      # 새 층 = 새 지도 → 경로 다시 계산
         log.info("테마팩 선택 완료 (%s층)", floor if floor is not None else "?")
     else:
-        log.warning("드래그 후에도 테마팩 화면 그대로 → 다시 시도")
+        codes.report("THM-202")
 
 
 # ---------------- 테마팩 관측 팝업 ----------------
@@ -392,7 +397,7 @@ def on_theme_observe(s: Screen) -> None:
     floor = run.floor
     packs = _wanted_packs(s, floor) if floor else []
     if not packs:
-        log.warning("관측 팝업: 찾을 팩을 모름 → 취소")
+        codes.report("THM-203")
         _at(s, "popup_cancel", 1.0)
         return
 
@@ -437,6 +442,6 @@ def on_theme_observe(s: Screen) -> None:
             if random.random() < 0.3:          # 가끔 커서를 살짝 옮김 (가만히 있는 손은 없음)
                 controls.hover(rx, ry, rw, rh)
 
-    log.warning("관측 팝업: %d층 원하는 팩을 못 찾음 → 취소", floor)
+    codes.report("THM-204", "%s층", floor)
     run.observe_failed.add(floor)
     _at(s, "popup_cancel", 1.0)

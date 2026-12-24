@@ -19,7 +19,7 @@ import numpy as np
 from bot.imgio import clamp_box, crop_box
 import config
 from bot import diagnostics
-from bot import controls, fusion, gifticon, ocr
+from bot import codes, controls, fusion, gifticon, ocr
 from bot.screen import Screen
 
 log = logging.getLogger("fusion")
@@ -40,12 +40,14 @@ KW_POS = {
 MID_KEYWORD = "bleed"                     # 중간 단계(잡동사니 등급 올리기) 합성 키워드 — 어차피 다음 합성 재료로 씀
 SLOTS = [(550, 320), (343, 528), (757, 528)]
 LIST_BOX = (940, 300, 1680, 745)          # 목록에서 칸을 찾는 영역 (모서리가 이 안에 다 보이는 칸만)
+CLEAR_Y = (360, 685)                      # 아이콘 중심이 이 안이면 오른쪽 아래 배지까지 다 보임 (아이콘 반높이 ≈62)
 LIST_HOVER = (1300, 560, 500, 300)
 ICON_SCALE = 1.32                         # 목록 아이콘 = 상점 아이콘의 약 1.32배 (등급·배지 읽기용)
 KW_BURN_MIN, KW_VIB_MIN = 0.88, 0.82      # 실측: 화상 0.92~0.93 / 다른 키워드 최대 0.83, 진동 0.87 / 최대 0.73
 EXPECT_TIER_BOX = (448, 680, 505, 727)    # '예상 결과' 등급 숫자
 EXPECT_FLAME_BOX = (575, 678, 655, 728)   # '예상 결과' 화상 불꽃 아이콘 영역
 RESULT_NAME_BOX = (490, 620, 745, 720)    # 획득 창 이름 칸
+STALE_SLOT = "__STALE_SLOT__"
 EXHAUSTED = "__EXHAUSTED__"               # 해당 등급 화상 기프트를 이미 전부 보유함 (소진)
 
 
@@ -60,6 +62,11 @@ class Item:
     recipe: bool = False   # '합성 가능' (조합식 결과)
 
 
+def badge_visible(y: float) -> bool:
+    """목록 맨 아랫줄(y≈715)은 배지가 잘려 화상 기프트도 '배지 없음'으로 읽힌다."""
+    return CLEAR_Y[0] <= y <= CLEAR_Y[1]
+
+
 # ---------------- 기본 동작 ----------------
 def _at(s: Screen, key: str, delay: float = 0.4) -> None:
     controls.click_at(s.region, *BTN[key], delay=delay)
@@ -70,8 +77,24 @@ def is_open(s: Screen, frame=None) -> bool:
 
 
 def open_window(s: Screen) -> bool:
-    _at(s, "open", 0.8)
-    return bool(s.wait_for("fuse/title", timeout=2.5))
+    reset_view()
+    for attempt in range(2):
+        controls.click_at(s.region, *BTN["open"][:2], 54, 24, delay=0.5)
+        if s.wait_for("fuse/title", timeout=2.5, threshold=0.8):
+            return True
+        frame = s.grab()
+        if is_open(s, frame):
+            return True
+        if attempt or not any(s.find(t, frame) for t in ("shop/shop_title", "shop/shop_title_special")):
+            break
+        from bot import shop
+        shop.close_popup(s)
+        if is_open(s):
+            return True
+        log.info("합성: 상점 화면 확인 → 합성 버튼 중앙 재시도")
+    if config.DEBUG:
+        diagnostics.evidence("open_failed", frame, category="fusion")
+    return False
 
 
 def select_keyword(s: Screen, kw: str) -> None:
@@ -326,7 +349,7 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
                 break
             d = _shift(s, prev, frame)
             if d is None:
-                log.warning("합성: 스크롤 전후 화면을 못 맞춤 → 여기까지만 읽음")
+                codes.report("FUS-201", "%d번째 스크롤", view + 1)
                 break
             if d < 5:
                 break                          # 끝까지 내려옴 (더 스크롤해도 안 움직임) → 그만
@@ -341,10 +364,13 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
             if dup is not None:
                 prev_it = owned[dup]
                 # 같은 칸을 다른 화면에서 또 봄: 한쪽에서라도 화상 배지가 읽히면 화상 (빛나는 테두리로 놓치는 경우)
-                if it.kw and not prev_it.kw:
+                if it.tier == 4:
+                    prev_it.tier = 4
+                if it.kw == "burn" or (it.kw and not prev_it.kw):
                     prev_it.kw = it.kw
-                # 아랫줄/윗줄 가장자리에 반쯤 잘려 있던 칸이 다음 화면 가운데(380..645)로 들어오면 위치·아이콘 교체
-                if (prev_it.y > 670 or prev_it.y < 360) and 380 <= it.y <= 645:
+                # 잘려 있던 칸이 다음 화면에서 온전히 보이면 위치·아이콘 교체.
+                # 한 칸 스크롤한 화면에서 이 줄은 y≈646에 온다. 예전 상한 645는 1px 차이로 늘 놓쳤다.
+                if not badge_visible(prev_it.y) and badge_visible(it.y):
                     prev_it.view, prev_it.x, prev_it.y, prev_it.icon = it.view, it.x, it.y, it.icon
                 continue
             seen.append((it.x, ay))
@@ -370,6 +396,7 @@ def _goto(s: Screen, it: Item) -> tuple[float, float] | None:
     for attempt in range(2):
         matches = [v for v in vis if abs(v.x - it.x) < 25 and abs(v.y - it.y) < 175
                    and v.tier == it.tier and v.recipe == it.recipe
+                   and not (v.kw == "burn" and it.kw != "burn")
                    and not (it.kw and v.kw and it.kw != v.kw)
                    and _same(v.icon, it.icon)]
         if len(matches) == 1:
@@ -386,7 +413,7 @@ def _goto(s: Screen, it: Item) -> tuple[float, float] | None:
     reset_view()
     near = [(v.x, v.y, round(float(cv2.matchTemplate(v.icon, it.icon, cv2.TM_CCOEFF_NORMED)[0, 0]), 2))
             for v in vis if v.icon.size and it.icon.size and abs(v.x - it.x) < 60 and abs(v.y - it.y) < 200]
-    log.warning("합성: 칸 다시 찾기 실패 (스크롤 %d번, 목표 %d,%d, 근처 %s)", it.view, it.x, it.y, near)
+    codes.report("FUS-202", "스크롤 %d번, 목표 (%d, %d), 근처 %s", it.view, it.x, it.y, near)
     if config.DEBUG:
         diagnostics.evidence("goto_fail", frame, category="fusion")
     return None
@@ -479,7 +506,7 @@ def set_wish(s: Screen, on: bool) -> None:
     if any(word in t for word in ("별빛", "소원", "확률")):
         controls.click_at(s.region, *WISH_POPUP_OK, delay=0.6)
     if wish_on(s) != on:
-        log.warning("소원 빌기 전환 실패 — 별빛 부족 또는 팝업 미인식")
+        codes.report("FUS-206", "별빛 부족 또는 팝업 미인식")
         return
     log.info("합성: 소원 빌기 %s", "켬 (별빛 5, 화상 확률 99%)" if on else "끔")
 
@@ -538,23 +565,25 @@ def run_plan(s: Screen, plan: fusion.Plan, items: list[Item], recipes: list[Item
         # 키워드는 합성 창을 열 때 화상으로 한 번만 고름 (사용자: 창을 나가지 않으면 다시 고를 필요 없음)
         picked = sorted((items[g.slot] for g in plan.parts), key=lambda it: (it.view, it.y, it.x))
         log.info("합성: 재료 칸 %s", [(it.view, it.x, it.y, it.tier) for it in picked])
-        verified_view: int | None = None
+        if plan.kind in ("burn", "mid") and any(
+                not fusion.burn_fodder(it.tier, it.kw) or it.recipe or not badge_visible(it.y) for it in picked):
+            codes.report("FUS-203")
+            return None
         for it in picked:
-            if verified_view == it.view:
-                pos = (float(it.x), float(it.y))
-            else:
-                pos = _goto(s, it)
-                if pos is None:
-                    log.warning("합성: 재료 칸을 다시 못 찾음 → 이번 합성 취소")
-                    clear_slots(s)
-                    return None
-                verified_view = it.view
+            # 같은 화면에서도 선택 후 설명창·스크롤로 다음 칸 위치가 달라진다.
+            pos = _goto(s, it)
+            if pos is None:
+                clear_slots(s)
+                if plan.kind in ("burn", "mid"):
+                    return STALE_SLOT
+                return None
+            log.info("합성: 재검증 재료 (%d,%d) 등급 %d 배지 %s", *pos, it.tier, it.kw)
             controls.click_at(s.region, pos[0], pos[1], 70, 70, delay=0.35)
-        _dismiss(s)
+            _dismiss(s)
         want = fusion.result_tier(plan.score)
     got = expected_tier(s)
     if (want is None and got == 0) or (want is not None and got != want):
-        log.warning("합성: 예상 등급이 %d (계획 %s) → 취소", got, want if want is not None else "조합식")
+        codes.report("FUS-204", "예상 %d, 계획 %s", got, want if want is not None else "조합식")
         if config.DEBUG:
             diagnostics.evidence("tier_mismatch", s.grab(), category="fusion")
         clear_slots(s)

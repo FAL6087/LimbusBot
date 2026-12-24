@@ -7,7 +7,7 @@
     → 편린이 없으면 4등급 화상 합성을 노림. 업화가 먼저 나오면 다음 4등급 합성은 편린.
   - 편린이 나온 뒤에는: 3등급 화상 > 업화 조각(4등급) > 나머지(2, 1등급).
   - 화상 조합식이 지금 가능하면('합성 가능' 칸) 만듦.
-  - 키워드 합성 재료는 화상이 아닌 기프트 (제한 없음). 화상 기프트는 재료로 안 씀.
+  - 화상 키워드 합성 재료는 비화상 I~III만 사용. 배지를 놓친 IV도 보호.
 
 게임 규칙 (실제 합성 창 + 위키):
   - 재료 칸은 3개. 게임이 '예상 결과' 등급을 보여줌 (재료 점수로 확정).
@@ -226,18 +226,23 @@ def reserve_for_shard(junk: list[Gift]) -> list[Gift]:
 
 
 def needed_iv_fodder_tiers(junk: list[Gift]) -> set[int]:
-    """1개만 더 사면 4등급(25점 이상) 합성이 완성되는 잡동사니 등급 집합. 아니면 {3, 4}."""
-    base = _counts(junk)
+    """1개만 더 사면 4등급(25점 이상) 합성이 완성되는 잡동사니 등급 집합. 아니면 {3}. IV는 보호한다."""
+    base = _counts([g for g in junk if burn_fodder(g.tier, g.kw)])
     if _steps_to_iv(base, MAX_MID_STEPS) is None:
         completing = set()
-        for t in (1, 2, 3, 4):
+        for t in (1, 2, 3):
             nxt = list(base)
             nxt[t - 1] += 1
             if _steps_to_iv(tuple(nxt), MAX_MID_STEPS) is not None:
                 completing.add(t)
         if completing:
             return completing
-    return {3, 4}
+    return {3}
+
+
+def burn_fodder(tier: int, kw: str | None) -> bool:
+    """화상 배지를 놓쳐도 편린과 업화 조각 등 IV는 재료로 쓰지 않는다."""
+    return tier in (1, 2, 3) and kw != "burn"
 
 
 def next_plan(owned: list[Gift], recipes: list[Gift], names: set[str],
@@ -249,7 +254,7 @@ def next_plan(owned: list[Gift], recipes: list[Gift], names: set[str],
     """
     if recipes:
         return Plan("recipe", [recipes[0]], "화상 조합식 재료가 다 있음")
-    junk = [g for g in owned if g.kw != "burn" and g.tier in TIER_SCORE]
+    junk = [g for g in owned if burn_fodder(g.tier, g.kw)]
     exhausted_set = set(exhausted)
     reserve_iv = (4 not in exhausted_set) and not last_floor
     keep_slots = {g.slot for g in reserve_for_shard(junk)} if reserve_iv else set()
@@ -263,7 +268,7 @@ def next_plan(owned: list[Gift], recipes: list[Gift], names: set[str],
             p = plan_iv(junk, "화상 4등급 우선 (4성 전부 제작)")
         else:
             pool = spare if reserve_iv else junk
-            p = plan_direct(pool, t, f"화상 {t}등급 제작{suffix}", allow_four=(4 in exhausted_set))
+            p = plan_direct(pool, t, f"화상 {t}등급 제작{suffix}")
         if p:
             return p
     return None

@@ -7,7 +7,7 @@ from itertools import permutations
 os.environ["LIMBUS_OFFLINE"] = "1"
 import numpy as np
 
-from bot import controls, events, handlers, hole_battle, mapgraph, ocr, profiles, shop, situation, states, theme
+from bot import controls, events, handlers, hole_battle, mapgraph, navigator, ocr, profiles, shop, situation, states, theme
 from bot.screen import Screen
 from bot.states import State
 from tools import simulate_audit
@@ -53,7 +53,7 @@ class OfflineFixes(unittest.TestCase):
             x, y = point or (960, 700)
             lines = [ocr.Line(t, x-10, y-10, 20, 20) for t in words]
             with patch.object(ocr, "read", return_value=lines):
-                self.assertEqual(handlers._map_dialog(self.s, self.s.grab()), bool(point))
+                self.assertEqual(navigator.close_dialog(self.s, self.s.grab()), bool(point))
             if point:
                 self.assertEqual(self.click.call_args.args[1:3], point)
             else:
@@ -61,9 +61,10 @@ class OfflineFixes(unittest.TestCase):
 
     def test_map_probe_stops_when_screen_changes(self):
         with patch.object(mapgraph, "find_train_out", return_value=(600, 400, 1)), patch.object(
-                handlers, "detect_state", return_value=State.TEAM_SELECT):
+                navigator, "still_on_map", return_value=True), patch.object(
+                navigator, "detect_state", return_value=State.TEAM_SELECT), patch.object(controls, "cursor", return_value=(0, 0)):
             self.s.wait_for.return_value = False
-            handlers._probe_next(self.s, self.s.grab())
+            navigator.Navigator()._adjacent(self.s)
         self.click.assert_called_once()
 
     def test_only_unsafe_choices(self):
@@ -110,7 +111,7 @@ class OfflineFixes(unittest.TestCase):
 
     def test_boss_without_cached_path(self):
         profiles.use("double_hole")
-        with patch.object(handlers, "wait_gone", return_value=True), patch.object(
+        with patch.object(navigator, "wait_gone", return_value=True), patch.object(
                 ocr, "read", side_effect=[[ocr.Line("보스 전투", 0, 0, 20, 10)], []]):
             handlers.on_node_panel(self.s)
             self.assertEqual(mapgraph.last_node_kind, "boss")

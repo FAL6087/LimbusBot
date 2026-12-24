@@ -16,7 +16,7 @@ import numpy as np
 os.environ["LIMBUS_OFFLINE"] = "1"
 import config
 from bot import (controls, digits, events, fusion, fusion_ui, gifticon, handlers, hole_battle, imgio,
-                 mapgraph, ocr, profiles, runner, scene, shop, situation, states, theme)
+                 mapgraph, navigator, ocr, profiles, runner, scene, shop, situation, states, theme)
 from bot.screen import Screen
 from bot.states import State
 from tools import check, watch
@@ -246,21 +246,27 @@ class Audit(unittest.TestCase):
         r = self.make_runner()
         self.mock(runner, "detect_state", side_effect=[State.SHOP, State.MAP])
         clock = self.mock(runner.time, "time", return_value=120)
+        r.watchdog = runner.watchdog.Watchdog(120)
         def shopping(screen):
-            clock.return_value += config.STUCK_TIMEOUT + 1
+            clock.return_value += runner.watchdog.STAGE_LIMIT[runner.watchdog.SHOP] + 60
         with patch.dict(runner.HANDLERS, {State.SHOP: shopping, State.MAP: lambda s: r.stop()}):
             r._loop()
         self.s.save_debug.assert_not_called()
 
     def test_stuck_recovery_and_defeat(self):
         r = self.make_runner()
-        r._state, r._state_since = State.MAP, 0
         mapgraph.plan = object()
         self.mock(situation, "read_lines", return_value=[("닫기", 600, 700)])
-        self.assertTrue(r._check_stuck())
+        r._state = State.MAP
+        r.watchdog.observe(State.MAP, 0)
+        steps = [r.watchdog.check(now) for now in (91, 100, 122)]
+        self.assertIsNone(steps[1])                     # 복구 단계 사이에는 간격을 둔다
+        self.assertFalse(r._recover(steps[0]))          # 1단계는 다시 인식하기만 한다
         self.assertIsNone(mapgraph.plan)
+        self.click.assert_not_called()
+        self.assertTrue(r._recover(steps[2]))           # 2단계는 안전 버튼
         self.click.assert_called_once()
-        self.s.refresh_window.assert_called_once()
+        self.assertEqual(self.s.refresh_window.call_count, 2)
         self.assertIs(situation.infer(self.s, self.frame, [("탐사패배", 1, 1), ("보상수령", 2, 2)]), State.DEFEAT)
 
     def test_event_group_and_risk(self):
@@ -298,8 +304,9 @@ class Audit(unittest.TestCase):
 
     def test_node_step_bound_and_back_wait(self):
         mapgraph.plan = SimpleNamespace(step=2, done=True)
-        self.mock(handlers, "wait_gone", return_value=True)
+        self.mock(navigator, "wait_gone", return_value=True)
         handlers.on_node_panel(self.s)
+        handlers.nav.commit()
         self.assertEqual(mapgraph.plan.step, 2)
         self.s.find.side_effect = [None, True]
         handlers._unknown_since = 1
@@ -379,7 +386,7 @@ class Audit(unittest.TestCase):
         with patch.object(engine, "_start", side_effect=RuntimeError("restart")) as start:
             with self.assertRaisesRegex(RuntimeError, "restart"):
                 engine.raw(self.frame)
-            start.assert_called_once()
+            self.assertEqual(start.call_count, ocr.ATTEMPTS)
 
     def test_diagnostic_process_and_skips(self):
         self.assertTrue("cost_digits/0".startswith(scene.SKIP_GROUPS))
@@ -732,38 +739,36 @@ class Audit(unittest.TestCase):
         self.click.assert_not_called()
 
     def test_map_minimal_zoom_normal_and_hard(self):
-        self.mock(handlers, "wait_still", return_value=self.frame)
-        self.mock(handlers, "detect_state", return_value=State.MAP)
+        self.mock(navigator, "wait_still", return_value=self.frame)
+        self.mock(navigator, "detect_state", return_value=State.MAP)
         self.mock(theme, "ocr_floor", return_value=1)
-        zm = self.mock(handlers, "zoom_out_map")
-        ev = self.mock(mapgraph, "find_next_zoomed_in_event", return_value=(1100.0, 500.0))
-        cn = self.mock(handlers, "_click_node", return_value=True)
+        zoom = self.mock(navigator, "zoom_out")
+        nav = navigator.Navigator()
+        near = self.mock(nav, "_adjacent")
+        click = self.mock(nav, "_click", return_value=True)
 
-        # Hard mode never zooms out
+        # 하드는 축소하지 않고 바로 옆 칸만 본다
         profiles.use("hard")
+        self.addCleanup(profiles.use, "normal")
         theme.run.floor = 2
-        handlers.on_map(self.s)
-        zm.assert_not_called()
-        ev.assert_called_once()
-        cn.assert_called_once()
+        nav.step(self.s)
+        zoom.assert_not_called()
+        near.assert_called_once()
 
-        # Normal mode zooms out at most once per floor
+        # 노말은 한 번 계산한 경로를 끝까지 쓰고, 한 층에서 계산 횟수에 상한이 있다
         profiles.use("normal")
-        handlers.reset_session()
-        theme.run.floor = 2
-        fake_g = mapgraph.MapGraph(
-            [mapgraph.Node(200, 500, "train"), mapgraph.Node(390, 500, "event")],
-            [[0], [1]], [1], 1,
-        )
-        self.mock(mapgraph, "analyze", return_value=fake_g)
-        cn.reset_mock()
-        handlers.on_map(self.s)
-        self.assertEqual(zm.call_count, 1)
-        mapgraph.reset_plan()
-        ev.reset_mock()
-        handlers.on_map(self.s)
-        self.assertEqual(zm.call_count, 1)
-        ev.assert_called_once()
+        graph = mapgraph.MapGraph([mapgraph.Node(200, 500, "train"), mapgraph.Node(390, 500, "event")],
+                                  [[0], [1]], [1], 1)
+        self.mock(mapgraph, "analyze", return_value=graph)
+        nav.step(self.s)
+        self.assertEqual((zoom.call_count, click.call_count), (1, 1))
+        self.mock(mapgraph, "predict_next", return_value=(390, 500, 1.0))
+        nav.step(self.s)
+        self.assertEqual((zoom.call_count, click.call_count), (1, 2))
+        for _ in range(5):
+            mapgraph.reset_plan()
+            nav.step(self.s)
+        self.assertEqual(zoom.call_count, navigator.MAX_SCANS)
 
     def test_event_check_decoy_reserve_sinner(self):
         p_stuck = Path("debug/162549_stuck_EVENT.png")
@@ -964,12 +969,16 @@ class Audit(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "템플릿 누락.*map/map_marker"):
             runner.validate_templates(self.s)
         r = runner.Runner.__new__(runner.Runner)
-        r.screen = self.s
-        r._state = State.EVENT
-        r._state_since = 0
-        r._stuck_count = 2
-        with self.assertRaisesRegex(RuntimeError, "EVENT.*복구 시도 2회"):
-            r._check_stuck()
+        r.reset_state()
+        r.screen, r._state = self.s, State.EVENT
+        r.watchdog.observe(State.EVENT, 0)
+        self.mock(situation, "read_lines", return_value=[])
+        alarms = [r.watchdog.check(now) for now in (151, 182, 213, 244)]
+        press = self.mock(controls, "press")
+        self.assertEqual([r._recover(a) for a in alarms[:3]], [False, False, True])
+        press.assert_called_once_with("esc")
+        with self.assertRaisesRegex(RuntimeError, "WCH-901.*EVENT"):
+            r._recover(alarms[3])
 
     def test_windmouse_and_signal_dependent_noise(self):
         pts_w = controls._windmouse_segment(0, 0, 800, 400, 0.45)
@@ -1011,9 +1020,9 @@ class Audit(unittest.TestCase):
 
         self.assertEqual(
             fusion.needed_iv_fodder_tiers([fusion.Gift(0, 3, None), fusion.Gift(1, 3, None)]),
-            {2, 3, 4},
+            {2, 3},
         )
-        self.assertEqual(fusion.needed_iv_fodder_tiers([fusion.Gift(0, 3, None)]), {3, 4})
+        self.assertEqual(fusion.needed_iv_fodder_tiers([fusion.Gift(0, 3, None)]), {3})
 
         ocr_spy = self.mock(ocr, "read", return_value=[])
         syn = np.zeros((1080, 1920, 3), np.uint8)
@@ -1098,11 +1107,13 @@ class Audit(unittest.TestCase):
 
         # mapgraph: 구멍런에서는 elite/abno 회피하고 event/battle 선택, burn에서는 동일 가중치 유지
         train = mapgraph.Node(100, 400, "train", 1.0)
-        elite = mapgraph.Node(300, 260, "elite", 1.0)
-        battle = mapgraph.Node(300, 540, "battle", 1.0)
-        boss = mapgraph.Node(500, 400, "boss", 1.0)
+        elite = mapgraph.Node(290, 243, "elite", 1.0)
+        battle = mapgraph.Node(290, 563, "battle", 1.0)
+        boss = mapgraph.Node(482, 403, "boss", 1.0)
         self.mock(mapgraph, "detect_nodes", return_value=(train, [elite, battle, boss]))
-        self.mock(mapgraph, "line_strength", return_value=25.0)
+        rows = {243, 403, 563}
+        self.mock(mapgraph, "line_strength", side_effect=lambda img, a, b, scale: 25.0 if (
+            round(b[1]) in rows and (b[0] < 300) == (round(b[1]) != 403) and b[0] < 500) else 0.0)
         g_hole = mapgraph.analyze(self.s, self.frame)
         self.assertIsNotNone(g_hole)
         self.assertEqual(g_hole.nodes[g_hole.path[0]].kind, "battle")
@@ -1131,8 +1142,8 @@ class Audit(unittest.TestCase):
 
         # on_ego_keyword: 기프트 관측 활성화 OFF -> ON 토글 & 1/1 물부리 선택
         with (patch.object(ocr, "read", side_effect=[
-                  [SimpleNamespace(text="OFF")],
-                  [SimpleNamespace(text="ON")],
+                  [], [SimpleNamespace(text="OFF")],
+                  [], [SimpleNamespace(text="ON")],
                   [SimpleNamespace(text="0/1")],
               ]),
               patch.object(handlers, "ego_list_keyword_open", return_value=True),

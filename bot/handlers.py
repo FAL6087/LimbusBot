@@ -18,9 +18,12 @@ from bot.imgio import clamp_box, crop_box
 import config
 from bot import diagnostics
 
-from bot import controls, events, fusion, gifticon, hole_battle, mapgraph, ocr, profiles, shop, situation, theme
+from bot import (codes, controls, events, fusion, gifticon, hole_battle, mapgraph, ocr, profiles, shop, situation,
+                 theme)
+from bot.navigator import NODE_ENTER, nav
 from bot.screen import WAIT_POLL, Screen, change, ncc
 from bot.states import State, detect_state, is_state
+from bot.waits import wait_gone, wait_still
 
 log = logging.getLogger("handlers")
 
@@ -77,19 +80,6 @@ _observe_picked: set[str] = set()
 
 def _at(s: Screen, key: str, delay: float = 0.25) -> None:
     controls.click_at(s.region, *POS[key], delay=delay)
-
-
-def wait_gone(s: Screen, st: State, timeout: float = 3.0) -> bool:
-    """화면이 st에서 다른 화면으로 넘어갈 때까지 짧은 간격으로 확인 (넘어가면 바로 반환).
-
-    고정 대기 대신 이걸 써서: 빨리 넘어가면 바로 다음 동작, 아직 안 넘어갔으면 중복 클릭 안 함.
-    """
-    end = time.time() + timeout
-    while time.time() < end:
-        if not is_state(s, st, fast=True):      # 기억한 자리만 확인 (약 1ms) → 넘어가자마자 알아챔
-            return True
-        time.sleep(WAIT_POLL)
-    return False
 
 
 def _go(s: Screen, key: str, st: State, timeout: float = 3.0) -> None:
@@ -190,11 +180,11 @@ def on_team_select(s: Screen) -> None:
     if roster and not _team_tried and not team_ok(s, frame):
         ok = select_team(s)
         if not ok and profiles.current().strategy == "double_hole":
-            raise RuntimeError("쌍구멍런 편성을 찾을 수 없습니다. 편성 이름에 ‘쌍구멍’을 넣어 주세요.")
+            raise codes.fail("ENT-901")
         if profiles.current().strategy == "hole" and not ok:
             _team_tried = True
         if not ok and not profiles.current().uses_hole:
-            raise RuntimeError("화상·진동 #1 편성 확인 실패. 다른 편성으로 진행하지 않습니다.")
+            raise codes.fail("ENT-902")
         return
     if not roster and profiles.current().strategy == "double_hole":
         hole_battle.prepare_double_team(s, frame)
@@ -256,7 +246,7 @@ def select_team(s: Screen) -> bool:
             controls.scroll(-4)
             time.sleep(0.35)
         if prof.strategy == "hole":
-            log.warning("편성: 구멍런 편성을 목록에서 못 찾음 → 현재 편성으로 진행")
+            codes.report("ENT-201")
         return False
 
     for attempt in range(2):
@@ -271,7 +261,7 @@ def select_team(s: Screen) -> bool:
         if team_ok(s, s.grab()):
             log.info("편성: 화상·진동 #1 선택됨")
             return True
-    log.warning("편성: 화상·진동 #1 선택 확인 실패 → 직접 선택해주세요")
+    codes.report("ENT-202")
     time.sleep(3)
     return False
 
@@ -355,9 +345,10 @@ def on_popup_star_confirm(s: Screen) -> None:
     if profiles.current().strategy == "double_hole" and star_conversion_on(s, s.grab()):
         controls.click_at(s.region, 1122, 545, 28, 28, delay=0.45)
         if star_conversion_on(s, s.grab()):
-            raise RuntimeError("별빛의 코스트 전환을 해제하지 못했습니다.")
+            raise codes.fail("ENT-903")
     theme.run.start_new_run()   # 별의 가호 확정 = 새 판 시작 → 1층부터
     shop.reset()
+    nav.reset()
     mapgraph.last_node_kind = None
     global _star_done, _team_tried, _observe_tab_done
     _star_done = False                      # 다음 판에서 다시 카드 선택
@@ -379,6 +370,12 @@ def ego_list_keyword_open(s: Screen, frame, word: str) -> bool:
 def on_ego_keyword(s: Screen) -> None:
     prof = profiles.current()
     frame = s.grab()
+    prompt = ocr.squash(" ".join(line.text for line in ocr.read(
+        frame, [v * s.scale for v in (660, 410, 1260, 540)])))
+    if "선택할기회가남" in prompt and "선택하지않고넘어" in prompt:
+        log.info("시작 기프트: 선택 기회가 남아 확인 창 취소")
+        controls.click_at(s.region, 803, 700, 140, 42, delay=0.5)
+        return
     want_obs = bool(prof.observe_gifts)
     obs_txt = ocr.squash(" ".join(ln.text for ln in ocr.read(frame, [v * s.scale for v in EGO_OBSERVE_TOGGLE_BOX]))).upper()
     if want_obs and "OFF" in obs_txt and "ON" not in obs_txt:
@@ -404,11 +401,28 @@ def on_ego_keyword(s: Screen) -> None:
             for g in prof.ego_gifts[:max(total, 1)]:
                 controls.click_at(s.region, *g, delay=0.2)
             theme.run.owned.add("물부리")
-    elif s.exists("entry/ego_zero_of_two", frame):
-        for g in prof.ego_gifts:
-            controls.click_at(s.region, *g, delay=0.2)
+    else:
+        picked, total = gift_count(s, frame, box=EGO_COUNT_BOX)
+        if picked == 0 and s.exists("entry/ego_zero_of_two", frame):
+            total = 2
+        if picked < total:
+            selected = [start_gift_row_selected(s, frame, y) for _, y, _, _ in prof.ego_gifts]
+            if sum(selected) == picked:
+                for (x, y, _, _), active in zip(prof.ego_gifts, selected):
+                    if not active:
+                        controls.click_at(s.region, x, y, 160, 64, delay=0.35)
+                        break
+            return
     _at(s, "ego_select", 0.05)
     s.wait_for("entry/popup_gift_acquired", timeout=2.5)
+
+
+def start_gift_row_selected(s: Screen, frame, y: float) -> bool:
+    strip = crop_box(frame, [v * s.scale for v in (1752, y - 35, 1759, y + 35)])
+    if not strip.size:
+        return False
+    b, g, r = cv2.split(strip[:, :, :3])
+    return float(((r > 100) & (g > 48) & (b < 65)).mean()) > 0.60
 
 
 def start_card_selected(s: Screen, frame, title_y: float) -> bool:
@@ -448,7 +462,7 @@ def select_named_start_gift(s: Screen, frame, name: str) -> None:
             controls.scroll(-2)
             time.sleep(0.35)
         if keyword is None:
-            raise RuntimeError("시작 기프트 화면에서 관통 키워드를 찾을 수 없습니다.")
+            raise codes.fail("ENT-904", "관통 키워드")
         controls.click_at(s.region, keyword.cx / sc, keyword.cy / sc + 30, 110, 60, delay=0.65)
         frame = s.grab()
         line = read_name(frame)
@@ -457,14 +471,14 @@ def select_named_start_gift(s: Screen, frame, name: str) -> None:
         line = read_name(frame) or next((ln for ln in ocr.read(frame, names_box, upscale=2)
                                         if any(label in ocr.squash(ln.text) for label in labels)), None)
     if line is None:
-        raise RuntimeError(f"관통 시작 기프트 ‘{name}’을 찾을 수 없습니다.")
+        raise codes.fail("ENT-904", "%s", name)
     picked, _ = gift_count(s, frame, box=EGO_COUNT_BOX)
     if picked == 0:
         controls.click_at(s.region, 1440, line.cy / sc + 35, 190, 65, delay=0.4)
         if gift_count(s, s.grab(), box=EGO_COUNT_BOX)[0] != 1:
             return
     elif picked != 1 or not start_card_selected(s, frame, line.cy / sc):
-        raise RuntimeError("쌍구멍런 시작 기프트는 찢어진 밴돌리어 1개를 선택해야 합니다.")
+        raise codes.fail("ENT-905", "찢어진 밴돌리어 1개만 골라야 함")
     _at(s, "ego_select", 0.05)
     if s.wait_for("entry/popup_gift_acquired", timeout=2.5):
         theme.run.owned.add(name)
@@ -494,7 +508,7 @@ def _on_observe_grid(s: Screen, frame, targets: list[str]) -> None:
     selected = {target for target in targets if any(ocr.squash(target) in name for name in names)}
     count, _ = gift_count(s, frame, box=EGO_COUNT_BOX)
     if count != len(selected):
-        raise RuntimeError("관측 화면에서 선택된 기프트 이름과 개수를 확인할 수 없습니다.")
+        raise codes.fail("ENT-906", "선택한 이름과 개수가 다름")
     for target in targets:
         if target in selected:
             continue
@@ -504,7 +518,7 @@ def _on_observe_grid(s: Screen, frame, targets: list[str]) -> None:
             frame = wait_still(s, max_wait=1.2)
             match = s.find(OBSERVE_GRID_GIFTS[target], frame, threshold=0.85)
         if match is None:
-            raise RuntimeError(f"관측 화면에서 ‘{target}’ 기프트를 찾을 수 없습니다.")
+            raise codes.fail("ENT-906", "%s", target)
         log.info("기프트 관측: '%s' 선택", target)
         controls.click_match(match, delay=0.45)
         return
@@ -567,7 +581,7 @@ def on_ego_observe(s: Screen) -> None:
                 controls.scroll(-3)
                 time.sleep(0.35)
         if not found:
-            log.warning("기프트 관측: '%s' 미확인 → 확정 보류 후 재탐색", target)
+            codes.report("RWD-201", "%s", target)
             return
 
     controls.click_at(s.region, *EGO_OBSERVE_OK, delay=0.6)
@@ -644,20 +658,6 @@ def read_gift_cards(s: Screen, frame) -> list[tuple[float, str]]:
 
 
 FIRST_GIFT = "먼지에서 먼지로"          # 처음 보상으로 고를 기프트 (사용자 지정 2026-11-30)
-
-
-def wait_still(s: Screen, max_wait: float = 3.0):
-    """카드가 날아 들어오는 등 화면이 움직이는 동안 기다렸다가 멈춘 화면을 돌려줌.
-    (움직이는 중에 카드를 누르면 선택이 안 되고, 그 상태로 확인을 누르면 '선택해주세요' 경고가 뜸)"""
-    frame = s.grab()
-    end = time.time() + max_wait
-    while time.time() < end:
-        time.sleep(0.25)
-        nxt = s.grab()
-        if _diff(frame, nxt) < 1.0:
-            return nxt
-        frame = nxt
-    return frame
 
 
 def click_card(s: Screen, x: float, y: float, w: float, h: float) -> bool:
@@ -759,12 +759,12 @@ def on_theme_gift_choice(s: Screen) -> None:
         rest = sorted((k for k, (_, text) in enumerate(cards)
                        if k not in candidates and text.strip() and cards[k][0] not in _gift_picks),
                       key=lambda k: (penalties[k], ranks[k], -tiers[k], k))
-        log.warning("기프트 선택: 감점 없는 카드가 %d장뿐 → 감점 낮은 카드로 채움", len(candidates))
+        codes.report("RWD-202", "감점 없는 카드 %d장", len(candidates))
         candidates += rest
         if need > len(candidates):
-            raise RuntimeError("선택할 수 있는 기프트 카드가 부족하거나 카드 설명을 읽을 수 없습니다.")
+            raise codes.fail("RWD-902", "필요 %d장, 가능 %d장", need, len(candidates))
     if prof.uses_hole and need > len(candidates):
-        raise RuntimeError("체력 증가 고난을 제외하면 선택할 카드가 부족하거나 카드 설명을 읽을 수 없습니다.")
+        raise codes.fail("RWD-902", "체력 증가 고난 제외, 필요 %d장, 가능 %d장", need, len(candidates))
     for i in candidates[:need]:
         bx, text = cards[i]
         log.info("기프트 선택 (%d/%d): %d번째 카드 %d등급%s (등급 %s, 고난감점 %d) | %s",
@@ -788,10 +788,10 @@ def on_theme_gift_choice(s: Screen) -> None:
     if (now < total and (total > 1 or not template_match or not picked)):
         _gift_retry += 1
         if _gift_retry > 3:
-            raise RuntimeError("기프트 선택 개수를 확인할 수 없어 확정을 중단했습니다.")
+            raise codes.fail("RWD-901", "%d/%d", now, total)
         if now == 0 or len(_gift_picks) > now:
             _gift_picks.clear()
-        log.warning("기프트 선택: %d/%d만 선택됨 (화면 기준) → 다음에 다시 확인", now, total)
+        codes.report("RWD-203", "%d/%d", now, total)
         return
     reset_gift_choice()
     # 선택된 카드는 다시 누르면 해제된다. 확정 버튼 중앙만 누른다.
@@ -804,264 +804,12 @@ def on_loading(s: Screen) -> None:
     time.sleep(0.1)
 
 
-_map_fail_saved = 0.0
-_floor_checked = 0.0
-_map_zoomed_floor: int | None = None
-MAP_CENTER = (960, 540, 600, 300)   # 지도 스크롤할 때 커서를 둘 영역
-MAP_NODE_CLICK = (50, 50)           # 노드 클릭 범위 (축소된 지도 기준)
-
-
-def zoom_out_map(s: Screen, max_rounds: int = 8) -> None:
-    """지도 위에서 휠을 내려 최대로 축소 (화면이 더 이상 안 바뀌면 끝).
-
-    이미 축소된 상태면 한 번 굴려보고 변화가 없으니 바로 끝남.
-    """
-    x, y = controls.to_screen(s.region, *MAP_CENTER[:2])
-    controls.hover(x, y, MAP_CENTER[2] * s.scale, MAP_CENTER[3] * s.scale)
-    prev = s.grab()
-    for _ in range(max_rounds):
-        controls.scroll(-3)
-        time.sleep(0.35)
-        cur = s.grab()
-        diff = change(prev, cur)
-        if diff < 1.5:
-            return
-        prev = cur
-
-
-PROBE_DY = [0, -160, 160, -80, 80, -240, 240]   # 열차 다음 열에서 눌러 볼 높이 (축소 지도, 가운데부터)
-
-
-def _map_dialog(s: Screen, frame) -> bool:
-    """열차가 안 보이는 지도 위의 메뉴를 확인한다. 불명확하면 클릭하지 않는다."""
-    lines = [(ocr.squash(ln.text), ln.cx / s.scale, ln.cy / s.scale)
-             for ln in ocr.read(frame, [v * s.scale for v in (540, 280, 1380, 790)])]
-    text = "".join(t for t, _, _ in lines)
-    if "던전진행도" in text and "진행현황" in text and "포기" in text:
-        targets = [(x, y) for t, x, y in lines if t == "계속" and 910 < x < 1010 and 645 < y < 740]
-    elif "평행중" in text and "다음층" in text and profiles.current().max_floor <= 5:
-        targets = [(x, y) for t, x, y in lines if t.endswith("취소") and 700 < x < 900 and 640 < y < 770]
-    else:
-        return False
-    if len(targets) != 1:
-        return False
-    controls.click_at(s.region, *targets[0], 80, 36, delay=0.6)
-    return True
-
-
-def _connected_steps(s, fb, origin, factor):
-    """열차에서 다음 열로 실제 연결된 높이만 선 밝기 순으로 반환한다."""
-    x, y = origin
-    steps = [(x + mapgraph.COLUMN_STEP * factor, y + dy * factor) for dy in PROBE_DY]
-    scored = [(mapgraph.line_strength(fb, origin, p, s.scale), p)
-              for p in steps if 60 <= p[0] <= 1800 and 140 <= p[1] <= 880]
-    return [p for strength, p in sorted(scored, reverse=True) if strength >= mapgraph.LINE_MIN]
-
-
-def _probe_next(s: Screen, frame, nodes=()) -> bool:
-    """지도 분석이 안 될 때(테마팩마다 칸 그림이 다름): 열차 바로 오른쪽 열을 위아래로 눌러 보고
-    '입장' 패널이 뜨는 칸으로 들어감. 경로 최적화('?' 최다)는 못 하지만 멈추지 않고 진행."""
-    fb = mapgraph._bright(frame)
-    m = mapgraph.find_train_out(s, fb)
-    factor, offset = 1.0, mapgraph.TRAIN_TO_NODE_OUT
-    if not m:
-        m = mapgraph.find_train_in(s, fb)
-        factor, offset = mapgraph.ZOOM_IN_FACTOR, mapgraph.TRAIN_TO_NODE_IN
-    if m:
-        nx = m[0] + offset[0] + mapgraph.COLUMN_STEP * factor
-        ny = m[1] + offset[1]
-    else:
-        return _map_dialog(s, frame)
-    points = _connected_steps(s, fb, (m[0] + offset[0], ny), factor)
-    points.extend((n.x, n.y) for n in sorted(nodes, key=lambda n: abs(n.y - ny)))
-    points.extend((nx, ny + dy * factor) for dy in PROBE_DY)
-    points = list(dict.fromkeys((round(x), round(y)) for x, y in points
-                                if 60 <= x <= 1800 and 140 <= y <= 880))
-    for index, (x, y) in enumerate(points):
-        if index:
-            current = detect_state(s)
-            if current not in (State.MAP, State.UNKNOWN):
-                mapgraph.reset_plan()
-                return True
-            if current == State.UNKNOWN:
-                return True
-        cx, cy = x, y
-        controls.click_at(s.region, cx, cy, 28, 24, delay=0.05)
-        if s.wait_for("map/node_enter", timeout=1.2):
-            log.info("맵: 칸 그림을 몰라 탐색 클릭 → (%.0f, %.0f) 입장 가능", cx, cy)
-            mapgraph.reset_plan()
-            return True
-    log.warning("맵: 열차 오른쪽 칸을 눌러 봐도 '입장'이 안 뜸")
-    return False
-
-
-def _click_node(s: Screen, x: float, y: float, factor: float) -> bool:
-    """노드 클릭 → 오른쪽 '입장' 패널이 뜨면 True. 실패하면 클릭 전/후 스크린샷을 표시해서 저장."""
-    w, h = MAP_NODE_CLICK
-    before = s.grab()
-    if factor == mapgraph.ZOOM_IN_FACTOR:
-        fb = mapgraph._bright(before)
-        train = mapgraph.find_train_in(s, fb)
-        if train:
-            origin = (train[0] + mapgraph.TRAIN_TO_NODE_IN[0], train[1] + mapgraph.TRAIN_TO_NODE_IN[1])
-            if (mapgraph.line_strength(fb, origin, (x, y), s.scale) < mapgraph.LINE_MIN
-                    and _connected_steps(s, fb, origin, factor)):
-                log.info("맵: 연결선이 없는 확대 노드 제외 (%.0f, %.0f)", x, y)
-                return False
-    controls.click_at(s.region, x, y, min(28, w * factor), min(24, h * factor), delay=0.1)
-    clicked = controls.cursor()
-    if s.wait_for("map/node_enter", timeout=2.5):
-        return True
-    current = detect_state(s)
-    if current != State.MAP:
-        # 지연된 입장 패널, 로딩, 팝업 뒤로 추가 탐색 클릭을 보내지 않는다.
-        return True
-    _save_click_fail(s, before, x, y, min(28, w * factor), min(24, h * factor), clicked)
-    return False
-
-
-def _save_click_fail(s: Screen, before, x: float, y: float, w: float, h: float,
-                     clicked: tuple[int, int]) -> None:
-    """노드 클릭 실패 디버그: 노란 상자 = 노린 범위, 빨간 점 = 실제 클릭(커서) 위치.
-
-    debug/HHMMSS_mapclick_before.png (클릭 직전) / _after.png (2.5초 기다린 뒤)
-    """
-    after = s.grab()
-    sc = s.scale
-    m = s.find("map/node_enter", after, threshold=0.0)
-    score = m.score if m else 0.0
-    cx, cy = clicked[0] - s.region["left"], clicked[1] - s.region["top"]
-    log.warning("맵 클릭 실패: 목표 (%.0f, %.0f) 배율 %.1f / 실제 커서 화면(%d, %d) = 창 기준(%d, %d) / "
-                "'입장' 템플릿 최고점 %.2f / 창 %s",
-                x, y, w / MAP_NODE_CLICK[0], clicked[0], clicked[1], cx / sc, cy / sc, score, s.region)
-    if not config.DEBUG:
-        return
-    p1 = (int((x - w / 2) * sc), int((y - h / 2) * sc))
-    p2 = (int((x + w / 2) * sc), int((y + h / 2) * sc))
-    for tag, img in (("before", before), ("after", after)):
-        img = img.copy()
-        cv2.rectangle(img, p1, p2, (0, 255, 255), 2)
-        cv2.circle(img, (int(cx), int(cy)), 7, (0, 0, 255), -1)
-        cv2.putText(img, f"enter score {score:.2f}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX,
-                    1.0, (0, 0, 255), 2)
-        diagnostics.evidence(f"mapclick_{tag}", img)
-
-
-def _still_on_map(s: Screen, frame) -> bool:
-    state = detect_state(s, frame)
-    return state == State.MAP or (state == State.UNKNOWN and situation.infer(s, frame) == State.MAP)
-
-
 def on_map(s: Screen) -> None:
-    """지도.
-
-    - 노말: 층당 첫 1회만 축소해 전체 '?' 최다 경로 계산 → 이후엔 축소 없이 확대 지도에서 바로 다음 칸 클릭
-      (경로가 어긋나도 이미 축소한 층이면 먼저 확대 지도의 다음 열 이벤트·노드를 탐색)
-    - 하드: 다음 열만 보이므로 축소 없이 확대 지도에서 바로 다음 열 이벤트·노드 클릭
-    """
-    global _floor_checked, _map_zoomed_floor, _map_fail_saved
-    frame = s.grab()
-    if theme.run.floor is None or time.time() - _floor_checked > 20:
-        # 지도 왼쪽 위 'N층 탐사 중'으로 층 확인 (판 중간에 켰거나, 테마팩 화면에서 층을 잘못 읽었을 때 바로잡음)
-        # (run.floor = 다음에 고를 테마팩 층 = 지금 층 + 1)
-        _floor_checked = time.time()
-        n = theme.ocr_floor(frame, theme.MAP_FLOOR_BOX, s.scale, quiet=True)
-        if profiles.current().strategy == "double_hole" and n is not None and n < max(theme.run.packs, default=0):
-            n = None  # 테마팩을 막 고른 직후 이전 층 글자가 잠시 남을 수 있다.
-        if n is not None and theme.run.floor != n + 1:
-            log.info("맵: 화면 글자로 층 확인 → 지금 %d층 (기록: 다음 테마팩 %s층)", n, theme.run.floor)
-            theme.run.floor = n + 1
-    cur_floor = theme.run.floor - 1 if theme.run.floor else None
-    is_hard = profiles.current().floor_difficulty(cur_floor) == "hard"
-    if is_hard:
-        mapgraph.reset_plan()
-    else:
-        nxt = mapgraph.predict_next(s, frame)
-        if nxt:
-            x, y, f = nxt
-            p = mapgraph.plan
-            log.info("맵: 기억한 경로 %d/%d번째 칸 (%s) 클릭", p.step + 1, len(p.offsets), p.kinds[p.step])
-            if _click_node(s, x, y, f):
-                return
-            log.warning("맵: 예상 위치에 노드가 없음 → 경로 다시 계산")
-            mapgraph.reset_plan()
-            return
-
-    settled = wait_still(s, max_wait=1.2)
-    if not _still_on_map(s, settled):
-        return
-    frame = settled
-
-    if is_hard or (cur_floor is not None and _map_zoomed_floor == cur_floor):
-        ev = mapgraph.find_next_zoomed_in_event(s, frame)
-        if ev and _click_node(s, ev[0], ev[1], mapgraph.ZOOM_IN_FACTOR):
-            log.info("맵: 확대 지도에서 다음 '?' 칸 바로 클릭 (%.0f, %.0f)", ev[0], ev[1])
-            return
-        if _probe_next(s, frame):
-            return
-        if is_hard:
-            log.warning("맵: 하드 확대 지도 탐색 실패 → 잠시 대기")
-            if time.time() - _map_fail_saved > 5.0:
-                _map_fail_saved = time.time()
-                s.save_debug("map_fail")
-            time.sleep(0.4)
-            return
-
-    zoom_out_map(s)
-    if cur_floor is not None:
-        _map_zoomed_floor = cur_floor
-    frame = s.grab()
-    if not _still_on_map(s, frame):
-        return
-    g = mapgraph.analyze(s, frame)
-    if g is None or not g.path:
-        # 축소 애니메이션 중에는 열 하나가 통째로 사라진다.
-        frame = wait_still(s, max_wait=1.2)
-        if not _still_on_map(s, frame):
-            return
-        g = mapgraph.analyze(s, frame)
-    if g is None or not g.path:
-        nodes = [g.nodes[i] for i in g.columns[1]] if g and len(g.columns) > 1 else []
-        if _probe_next(s, frame, nodes):
-            return
-        log.warning("맵: 경로 계산 실패 → 잠시 대기")
-        if time.time() - _map_fail_saved > 5.0:      # 실패 화면 저장은 5초에 한 장만
-            _map_fail_saved = time.time()
-            s.save_debug("map_fail")
-        time.sleep(0.4)
-        return
-    # 새 지도를 분석한 김에 층도 화면에서 확인 (기억과 다르면 화면이 맞음)
-    n_floor = theme.ocr_floor(frame, theme.MAP_FLOOR_BOX, s.scale, quiet=True)
-    if n_floor is not None and theme.run.floor != n_floor + 1:
-        log.info("맵: 화면은 %d층 (기억: 다음 테마팩 %s층) → 화면 기준으로 고침", n_floor, theme.run.floor)
-        theme.run.floor = n_floor + 1
-        _map_zoomed_floor = n_floor
-    log.info("맵 분석:\n%s", mapgraph.describe(g))
-    mapgraph.plan = mapgraph.make_plan(g)
-    n = g.nodes[g.path[0]]
-    log.info("맵: 첫 칸 (%s) 클릭", n.kind)
-    if not _click_node(s, n.x, n.y, 1.0):
-        mapgraph.reset_plan()
-        log.warning("맵: 클릭했는데 '입장' 패널이 안 뜸")
-
-
-NODE_ENTER = (1705, 812, 250, 85)    # 노드 패널 '입장' 버튼
+    nav.step(s)
 
 
 def on_node_panel(s: Screen) -> None:
-    """노드 패널 '입장' → 들어가면 기억한 경로를 한 칸 전진."""
-    p = mapgraph.plan
-    kind = p.kinds[p.step] if p and not p.done else None
-    if kind is None and profiles.current().uses_hole:
-        # 하드에서는 전체 경로가 없어 입장 패널로 보스 여부를 확인한다.
-        lines = ocr.read(s.grab(), [v * s.scale for v in (1250, 150, 1900, 750)])
-        if any(ocr.squash(ln.text) in ("보스", "보스전", "보스전투", "보스전투노드") for ln in lines):
-            kind = "boss"
-    controls.click_at(s.region, *NODE_ENTER, delay=0.05)
-    if wait_gone(s, State.NODE_PANEL, timeout=3.0):
-        mapgraph.last_node_kind = kind
-        if p and not p.done:
-            p.step += 1
+    nav.enter(s)
 
 
 EVENT_BUTTON = (1700, 958, 220, 75)   # 이벤트 우하단 SKIP / 다음으로 / 돌아가기 / 판정 시작 (같은 자리)
@@ -1142,7 +890,7 @@ def on_event(s: Screen) -> None:
         time.sleep(0.4)
         return
     if _event_still >= 6:
-        log.warning("이벤트: 눌러도 화면이 안 바뀌고 아는 화면도 아님 → 대기")
+        codes.report("EVT-203")
         s.save_debug("event_stuck")
         time.sleep(3.0)
 
@@ -1220,12 +968,19 @@ def pick_check_personality(s: Screen, frame) -> None:
                 if abs(PORTRAIT_X[idx] - x) < 45:
                     grades[idx] = grade
         if any(grades):
-            log.info("판정 확대 OCR 복구: %s", grades)
+            codes.report("EVT-101", "확대 판독 %s", grades)
+    if not any(grades) and _check_zero_streak == 0:
+        # 판정 패널 등장 애니메이션 중에는 확대해도 글자가 없다.
+        time.sleep(0.35)
+        frame = s.grab()
+        grades = read_check_grades(s, frame)
+        if any(grades):
+            codes.report("EVT-101", "새 화면 %s", grades)
     best = max(grades)
     if best == 0:
         _check_zero_streak += 1
         if _check_zero_streak < 5:
-            log.warning("판정: 예상 확률을 못 읽음 → 대기")
+            codes.report("EVT-204", "%d번째", _check_zero_streak)
             time.sleep(1.5)
             return
         _check_zero_streak = 0
@@ -1233,7 +988,7 @@ def pick_check_personality(s: Screen, frame) -> None:
         if event_choices_visible(s, frame):
             events.choose(s)
         else:
-            log.warning("판정: 미인식 지속 → 임의 선택 중지, 화면 재판별")
+            codes.report("EVT-205")
         return
     else:
         _check_zero_streak = 0
@@ -1479,7 +1234,7 @@ def on_run_complete(s: Screen) -> None:
     msg = ocr.squash(" ".join(l.text for l in ocr.read(frame, [v * s.scale for v in (600, 450, 1320, 590)])))
     if "주간추가" in msg and ("사용하지" in msg or "수령하" in msg):   # 실측 '수령하人l겠습니까'
         if want_weekly:
-            log.warning("탐사 종료 보상: 하드인데 주간 추가 보상 미사용 확인 창 → 취소 후 다시 켬")
+            codes.report("RUN-201")
             controls.click_at(s.region, *END_REWARD_CANCEL, delay=0.8)
         else:
             log.info("탐사 종료 보상: 주간 추가 보상 안 쓰고 수령 → 확인")
@@ -1498,7 +1253,7 @@ def on_run_complete(s: Screen) -> None:
     t = ocr.squash(" ".join(l.text for l in ocr.read(frame, [v * s.scale for v in (420, 780, 1510, 860)])))
     if "수령포기" in t or "유리창" in t:
         if not _sync_weekly_bonus(s, frame, want_weekly):
-            log.warning("탐사 종료 보상: 주간 추가 보상 토글 상태 미일치 → 다음 루프에서 재시도")
+            codes.report("RUN-202")
             return
         log.info("탐사 종료 보상 → 수령 (주간 추가 보상 %s)", "소모" if want_weekly else "미소모")
         _claim_at = (want_weekly, time.monotonic())
@@ -1507,10 +1262,9 @@ def on_run_complete(s: Screen) -> None:
         log.info("탐사 완료 → 보상 수령")
         controls.click_at(s.region, *RUN_CLAIM, delay=1.5)
     theme.run.floor = None
-    mapgraph.reset_plan()
+    theme.run.arriving = None
+    nav.reset()
     mapgraph.last_node_kind = None
-    global _map_zoomed_floor
-    _map_zoomed_floor = None
 
 
 def on_defeat(s: Screen) -> None:
@@ -1520,10 +1274,9 @@ def on_defeat(s: Screen) -> None:
                 controls.click_at(s.region, x, y, 160, 40)
                 break
     theme.run.floor = None
-    mapgraph.reset_plan()
+    theme.run.arriving = None
+    nav.reset()
     mapgraph.last_node_kind = None
-    global _map_zoomed_floor
-    _map_zoomed_floor = None
 
 
 def _safe_button(s):
@@ -1570,7 +1323,7 @@ def reset_session():
     hole_battle._double_portraits.clear()
     theme.run.stage_retries.clear()
     global _star_done, _event_still, _check_zero_streak, _md_in_progress_since, _md_last_seen
-    global _sit_saved, _map_fail_saved, _floor_checked, _map_zoomed_floor
+    global _sit_saved
     global _team_tried, _observe_tab_done
     reset_unknown()
     reset_gift_choice()
@@ -1578,11 +1331,21 @@ def reset_session():
     _team_tried = False
     _observe_tab_done = False
     _observe_picked.clear()
+    nav.reset()
     mapgraph.last_node_kind = None
     _event_still = _check_zero_streak = _sit_saved = 0
     _md_in_progress_since = None
-    _md_last_seen = _map_fail_saved = _floor_checked = 0.0
-    _map_zoomed_floor = None
+    _md_last_seen = 0.0
+
+
+def relearn() -> None:
+    """정체 복구 1단계: 화면을 처음 보는 것처럼 다시 판단하게 만든다. 판의 진행 기록은 건드리지 않는다."""
+    global _event_still, _check_zero_streak, _observe_tab_done
+    reset_unknown()
+    reset_gift_choice()
+    nav.reset()
+    _event_still = _check_zero_streak = 0
+    _observe_tab_done = False
 
 
 def resolve_unknown(s: Screen, force=False) -> State | None:
@@ -1651,8 +1414,8 @@ def on_unknown(s: Screen) -> None:
     if config.GENERIC_BUTTONS and lines is not None and now - _unknown_since > GENERIC_AFTER:
         b = situation.safe_button(lines)
         if b:
-            log.warning("모르는 화면 %.0f초 → '%s' 버튼 클릭 (보이는 글자: %s)",
-                        now - _unknown_since, b[0], situation.describe(lines, 8))
+            codes.report("SIT-201", "%.0f초 뒤 '%s' (보이는 글자: %s)",
+                         now - _unknown_since, b[0], situation.describe(lines, 8))
             s.save_debug(f"generic_{b[0]}")
             controls.click_at(s.region, b[1], b[2], 160, 40, delay=0.5)
             _unknown_since = time.time()

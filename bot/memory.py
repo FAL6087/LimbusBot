@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 import config
-from bot import theme
+from bot import codes, theme
 
 log = logging.getLogger("memory")
 MAX_AGE = 6 * 3600          # 이보다 오래된 기억은 버림 (다른 판일 가능성)
@@ -40,7 +40,7 @@ def save_if_changed() -> None:
         tmp.write_text(json.dumps({"time": time.time(), **snap}, ensure_ascii=False), encoding="utf-8")
         tmp.replace(path)
     except OSError as exc:
-        log.warning("판 정보 저장 실패, 다음 루프에서 재시도: %s", exc)
+        codes.report("SYS-201", "%s", exc)
         try:
             tmp.unlink(missing_ok=True)
         except OSError:
@@ -73,4 +73,4 @@ def restore() -> None:
     theme.run.owned = set(owned)
     theme.run.packs = {int(k): v for k, v in packs.items()}
     _last = _snapshot()
-    log.info("지난 판 복원: 다음 테마팩 %d층, 보유 기프트 %d개", floor, len(owned))
+    codes.report("SYS-102", "%d층까지 고름, 보유 기프트 %d개", floor - 1, len(owned))

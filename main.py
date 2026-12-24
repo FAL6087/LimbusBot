@@ -14,7 +14,7 @@ from bot.runner import Runner
 
 def main() -> None:
     sh = logging.StreamHandler(sys.stdout)
-    sh.setFormatter(logging.Formatter("%(asctime)s [%(name)s] %(message)s", "%H:%M:%S"))
+    sh.setFormatter(diagnostics.LineFormatter())
     fh = diagnostics.text_log("bot.log")
     logging.basicConfig(level=logging.INFO, handlers=[sh, fh])
     import argparse
