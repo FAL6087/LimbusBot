@@ -319,11 +319,12 @@ def _shift(s: Screen, prev, cur) -> float | None:
     return shift
 
 
-def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
+def read_inventory(s: Screen, skip_recipes: int = 0) -> tuple[list[Item], list[Item]]:
     """(보유 기프트, 합성 가능 조합식 결과).
 
     맨 위에서 시작해 스크롤할 때마다 '실제로 몇 px 올라갔는지'를 화면끼리 맞춰서 재고,
     각 칸을 '맨 위 기준 절대 위치'로 기록 → 겹쳐 보인 칸은 한 번만 셈. 더 안 움직이면(끝) 바로 멈춤.
+    skip_recipes: 이번 상점에서 이미 실패한 조합식 수. 앞에서부터 그만큼 빼고, 남은 것이 없으면 목록을 끝까지 읽는다.
     """
     global _cur_view
     _to_top(s)
@@ -375,6 +376,8 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
                 continue
             seen.append((it.x, ay))
             owned.append(it)
+        if view == -1:
+            recipes = recipes[skip_recipes:]
         if view == -1 and recipes:
             _cur_view = -1
             log.info("합성: 맨 위 조합식 %d개 발견 → 스크롤 없이 즉시 조합", len(recipes))

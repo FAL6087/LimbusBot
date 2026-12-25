@@ -435,22 +435,20 @@ def click_at(region: dict, bx: float, by: float, w: float | None = None, h: floa
 
 def hold(x: int, y: int, duration: float = 0.85, delay: float = config.ACTION_DELAY,
          w: float | None = None, h: float | None = None) -> None:
-    """(x, y) 주변을 일정 시간(duration) 길게 누른 뒤 뗌 (에고 창·오버클록용)."""
+    """(x, y) 주변을 일정 시간(duration) 길게 누른 뒤 뗌 (에고 창·오버클록용).
+
+    누르는 중에 일시정지하면 버튼을 바로 놓고, 재개해도 다시 누르지 않는다 (결과는 호출한 쪽이 화면으로 확인)."""
     w = w or DEFAULT_BTN[0]
     h = h or DEFAULT_BTN[1]
     with held():
         tx, ty = aim_point(x, y, w, h, from_xy=cursor())
         move(tx, ty, target_w=min(w, h * 2))
         _sleep(*config.CLICK_PAUSE)
-        gate.check()
-        pdi.mouseDown()
-        try:
+        with _drag_button():
             end = time.time() + max(0.1, duration * _rand(0.92, 1.08))
             while time.time() < end:
                 gate.check()
                 time.sleep(min(0.05, max(0.005, end - time.time())))
-        finally:
-            pdi.mouseUp()
     time.sleep(delay * _rand(0.8, 1.3) * _rhythm_delay)
 
 

@@ -388,11 +388,12 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
         exhausted: set[int] = set()
         cached: tuple[list, list] | None = None
         slot_retry = False
+        bad_recipes = 0                    # 실패한 조합식 수. 하나가 안 돼도 나머지 합성은 계속한다
         fused = 0
         for _ in range(MAX_FUSIONS + 4):
             if fused >= MAX_FUSIONS:
                 break
-            items, recipes = cached if cached is not None else fusion_ui.read_inventory(s)
+            items, recipes = cached if cached is not None else fusion_ui.read_inventory(s, bad_recipes)
             cached = None
             owned = [fusion.Gift(i, it.tier, it.kw) for i, it in enumerate(items)]
             recs = [fusion.Gift(i, it.tier, "burn") for i, it in enumerate(recipes)]
@@ -436,6 +437,11 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
                     break
                 fusion_ui.select_keyword(s, "burn")
                 codes.report("FUS-102")
+                continue
+            if name is None and plan.kind == "recipe" and fusion_ui.is_open(s):
+                bad_recipes += 1
+                log.info("합성: 조합식 실패 → 이 조합식을 빼고 계속 (%d개째)", bad_recipes)
+                fusion_ui.reset_view()
                 continue
             if name is None:
                 run.last_junk_tiers = [g.tier for g in junk]
@@ -871,7 +877,7 @@ def buy_hole(s: Screen, floor: int | None, *, reserve=None, groups=fusion.HOLE_T
 
 def fuse_hole(s: Screen, floor: int | None, *, groups=fusion.HOLE_TARGET_GROUPS, protect=False) -> None:
     """구멍런 4등급 합성: 호흡(명경지수/교만 조각) → 침잠(잠식 조각/미적 감각) → 충전(마찰 조각)."""
-    from bot import fusion_ui, theme
+    from bot import fusion_ui, profiles, theme
     cur_kw = fusion.next_hole_keyword(set(theme.run.owned), groups=groups)
     if cur_kw is None:
         return
@@ -882,13 +888,16 @@ def fuse_hole(s: Screen, floor: int | None, *, groups=fusion.HOLE_TARGET_GROUPS,
         fusion_ui.select_keyword(s, cur_kw)
         exhausted_kw: set[str] = set()
         target_map = dict(groups)
+        double = profiles.current().strategy == "double_hole"
         for _ in range(MAX_FUSIONS):
             items, recipes = fusion_ui.read_inventory(s)
             owned = [fusion.Gift(i, it.tier, it.kw) for i, it in enumerate(items)]
             names = set(theme.run.owned)
             plan = fusion.next_hole_plan(owned, names, floor, exhausted_kw, groups=groups)
             if protect:
-                protected = fusion.hole_protected_names(floor) | {fusion.BANDOLIER, "성대한 환대"}
+                protected = fusion.hole_protected_names(floor) | {fusion.BANDOLIER}
+                if double:
+                    protected.add("성대한 환대")
                 verified = set()
                 while plan is not None:
                     blocked = set()
@@ -921,7 +930,7 @@ def fuse_hole(s: Screen, floor: int | None, *, groups=fusion.HOLE_TARGET_GROUPS,
                     exhausted_kw.add(cur_kw)
             used = {g.slot for g in plan.parts}
             rem = [g for g in owned if g.slot not in used]
-            if protect and floor == 2 and any(fusion.has(set(theme.run.owned), gift)
+            if double and floor == 2 and any(fusion.has(set(theme.run.owned), gift)
                                              for gift in ("잠식 조각", "미적 감각")):
                 break
             if fusion.next_hole_plan(rem, set(theme.run.owned), floor, exhausted_kw, groups=groups) is None:
@@ -1032,7 +1041,7 @@ def on_shop_hole(s: Screen, leave: bool = True) -> None:
                 continue
         break
     close_popup(s)
-    fuse_hole(s, floor)
+    fuse_hole(s, floor, protect=True)
     close_popup(s)
     upgrade_hole(s, floor)
     close_popup(s)

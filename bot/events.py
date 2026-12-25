@@ -96,13 +96,18 @@ def read_choices(s: Screen) -> list[Choice]:
         page_choices = _group(ocr.read(frame, box), sc)
         _attach_bright(page_choices, ocr.read_bright(frame, box), sc)
         count = len(seen)
-        for c in page_choices:
-            old = next((o for o in seen if _same_title(c.title, o.title)), None)
-            if old is None:
-                seen.append(c)
-            else:
+        # 한 화면에 함께 보이는 줄은 문구가 비슷해도 서로 다른 선택지다 ('없다고 한다' / '있다고 한다').
+        # 앞 화면에서 읽은 것과만, 가장 비슷한 것부터 하나씩 짝짓는다.
+        earlier, matched = list(seen), []
+        for c in sorted(page_choices, key=lambda c: -max((_similarity(c.title, o.title) for o in earlier), default=0)):
+            old = max((o for o in earlier if _same_title(c.title, o.title)),
+                      key=lambda o: _similarity(c.title, o.title), default=None)
+            if old is not None:
+                earlier.remove(old)
+                matched.append(c)
                 old.hints.extend(h for h in c.hints if h not in old.hints)
                 old.bright += " " + c.bright
+        seen.extend(c for c in page_choices if c not in matched)
         if page and len(seen) == count:
             break
         controls.hover(hx, hy, PANEL_HOVER[2] * sc, PANEL_HOVER[3] * sc)
@@ -212,6 +217,7 @@ def choose(s: Screen) -> bool:
             visible = _group(ocr.read(frame, box, **options), sc_)
             _attach_bright(visible, bright, sc_)
             found = [c for c in visible if _same_title(chosen.title, c.title)
+                     and not any(_similarity(o.title, c.title) > _similarity(chosen.title, c.title) for o in choices)
                      and score(c, profiles.current().events, choices)[0] > -1000]
             if found:
                 return found
