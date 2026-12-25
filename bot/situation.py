@@ -71,8 +71,8 @@ def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> Stat
         return None
 
     # ---- 팝업 ----
-    if (_has(lines, "우수사원", box=(0, 0, 880, 360))
-            and _has(lines, "승리", box=(1100, 0, 1920, 400))
+    # 날리는 종이가 한쪽 글자를 가릴 수 있어 하나만 읽혀도 인정한다.
+    if ((_has(lines, "우수사원", box=(0, 0, 880, 360)) or _has(lines, "승리", box=(1100, 0, 1920, 400)))
             and (button := safe_button(lines)) and button[0] == "확인"):
         return State.POPUP_CONFIRM
     if pass_level_button(lines) or resume_button(lines):

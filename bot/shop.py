@@ -87,12 +87,14 @@ class RunShop:
     bought: list[Bought] = field(default_factory=list)       # 이번 판에 산 기프트 (아이콘 포함)
     upgraded: list[np.ndarray] = field(default_factory=list)  # 이번 판에 ++ 강화한 기프트 (강화 창 아이콘)
     last_junk_tiers: list[int] = field(default_factory=list)  # 직전 합성 후 남은 잡동사니 등급
+    exhausted: set[int] = field(default_factory=set)          # 이번 판에 화상 기프트를 다 가진 등급 (합성해도 화상이 안 나옴)
     paid: int = 0                                             # 이번 상점에서 쓴 유료 새로고침 횟수
 
     def reset(self) -> None:
         self.bought.clear()
         self.upgraded.clear()
         self.last_junk_tiers.clear()
+        self.exhausted.clear()
         self.paid = 0
 
 
@@ -192,6 +194,9 @@ def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) ->
                     n2 = " ".join(l.text for l in ocr.read(frame, box, upscale=2.5)).strip()
                     canon = fusion.canonical_burn_name(n2)
                     raw_name = n2 if canon else max((n1, n2), key=len)
+            if canon in fusion.BURN_IV and t != 4 and "".join(raw_name.split()) != "".join(canon.split()):
+                log.info("상점: '%s'를 %s(으)로 읽었지만 %d등급이라 다른 기프트로 봄", raw_name, canon, t)
+                canon, raw_name = None, ""      # 비슷한 이름이 남으면 나중에 그 기프트를 가진 것으로 셀 수 있음
             burn_name = canon
             name = burn_name or raw_name
             # 화상은 이름으로 판단 (배지 모양은 화상/파열 구분이 안 됨). 배지는 진동 표시 정도로만
@@ -385,7 +390,9 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
     try:
         # 키워드를 고르기 전에는 목록 위에 '키워드를 선택해주세요' 안내가 덮여 있어서 목록을 못 읽음 → 화상부터 고름
         fusion_ui.select_keyword(s, "burn")
-        exhausted: set[int] = set()
+        exhausted = run.exhausted          # 다음 상점에서도 기억해 같은 시도와 취소를 되풀이하지 않는다
+        if not fusion.has(set(theme.run.owned), fusion.SHARD):
+            exhausted.discard(4)           # 꼭 필요한 편린이 없으면 상점마다 한 번은 다시 확인
         cached: tuple[list, list] | None = None
         slot_retry = False
         bad_recipes = 0                    # 실패한 조합식 수. 하나가 안 돼도 나머지 합성은 계속한다
@@ -393,6 +400,7 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
         for _ in range(MAX_FUSIONS + 4):
             if fused >= MAX_FUSIONS:
                 break
+            reused = cached is not None
             items, recipes = cached if cached is not None else fusion_ui.read_inventory(s, bad_recipes)
             cached = None
             owned = [fusion.Gift(i, it.tier, it.kw) for i, it in enumerate(items)]
@@ -421,11 +429,14 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
             name = fusion_ui.run_plan(s, plan, items, recipes)
             if name == fusion_ui.EXHAUSTED:
                 exhausted.add(fusion.result_tier(plan.score))
-                # 선택 해제 후 스크롤 위치와 아이콘이 바뀔 수 있다.
+                # 재료를 빼면 목록이 그대로라고 보고 다시 쓴다. 달라졌으면 누르기 전 아이콘 확인에서 걸려 다시 읽는다.
                 if any(it.view > 0 for it in items):
                     fusion_ui.reset_view()
-                else:
-                    cached = (items, recipes)
+                cached = (items, recipes)
+                continue
+            if name == fusion_ui.STALE_SLOT and reused and fusion_ui.is_open(s):
+                log.info("합성: 읽어 둔 목록과 달라짐 → 목록을 다시 읽음")
+                fusion_ui.reset_view()
                 continue
             if name == fusion_ui.STALE_SLOT:
                 run.last_junk_tiers = [g.tier for g in junk]
@@ -448,6 +459,8 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
                 run.last_junk_tiers = [g.tier for g in junk]
                 break
             fused += 1
+            if plan.kind == "recipe":
+                exhausted.clear()          # 재료로 쓴 화상 기프트는 다시 얻을 수 있다
             canon = fusion.canonical_burn_name(name) or name
             log.info("합성 결과: %s", canon or "(이름 못 읽음)")
             if canon:
@@ -780,9 +793,13 @@ def on_shop(s: Screen, leave: bool = True) -> None:
     # 화상 구매·새로고침이 모두 끝난 뒤 여유 코스트(>=200)가 남고 편린이 없으면 부족한 편린 재료 등급 구매
     c_after = cost(s)
     if not fusion.has(set(theme.run.owned), fusion.SHARD) and c_after is not None and c_after >= BUY_MIN:
-        needed = fusion.needed_iv_fodder_tiers([fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)])
-        log.info("상점: 편린 미보유 (보관 잡동사니 %s) → 필요 재료 등급 %s", run.last_junk_tiers, sorted(needed))
-        buy_priority(s, allow_shard=True, needed_tiers=needed)
+        junk = [fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)]
+        # 마지막 상점에서는 하나만 사서 합성이 될 때만 산다. 모자란 채로 사 두어도 쓸 곳이 없다.
+        last = (floor or 0) >= 5
+        needed = fusion.completing_iv_tiers(junk) if last else fusion.needed_iv_fodder_tiers(junk)
+        log.info("상점: 편린 미보유 (보관 잡동사니 %s) → 필요 재료 등급 %s", run.last_junk_tiers, sorted(needed) or "없음")
+        if needed:
+            buy_priority(s, allow_shard=True, needed_tiers=needed)
     close_popup(s)
     fuse_all(s, last_floor=(floor or 0) >= 5)
     close_popup(s)

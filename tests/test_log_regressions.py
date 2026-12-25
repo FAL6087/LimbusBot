@@ -211,6 +211,74 @@ class LogRegression(unittest.TestCase):
             self.frame[382:390, 987:1062] = value
             self.assertEqual(fusion_ui._glowing(self.frame, it, 1.0), expected)
 
+    def test_exhausted_tier_is_remembered_without_rescan(self):
+        # 20:00~23:11 다 가진 등급을 합성하려다 취소할 때마다 목록을 다시 읽어 19번, 259초를 썼다
+        bag = [fusion_ui.Item(i // 2, 1017 + 144 * i, 440, t, None, self.frame) for i, t in enumerate((3, 3, 2, 2, 2, 1))]
+        tried = []
+
+        def fuse(s, plan, items, recipes):
+            tried.append(fusion.result_tier(plan.score))
+            return fusion_ui.EXHAUSTED
+        with patch.object(fusion_ui, "is_open", return_value=True), patch.object(fusion_ui, "select_keyword"), \
+                patch.object(shop, "run", shop.RunShop()), \
+                patch.object(theme, "run", theme.RunState(owned={fusion.SHARD})), \
+                patch.object(fusion_ui, "read_inventory", return_value=(bag, [])) as scan, \
+                patch.object(fusion_ui, "run_plan", side_effect=fuse):
+            shop.fuse_all(self.s, last_floor=True)
+            first = list(tried)
+            self.assertEqual(scan.call_count, 1)
+            self.assertEqual(len(first), len(set(first)))
+            shop.fuse_all(self.s, last_floor=True)      # 다음 상점: 같은 등급을 다시 시도하지 않는다
+            self.assertEqual(tried, first)
+            theme.run.owned.clear()                     # 편린이 없으면 4등급은 다시 확인한다
+            shop.fuse_all(self.s, last_floor=True)
+            self.assertEqual(tried[len(first):], [4])
+
+    def test_stale_reused_list_is_read_again(self):
+        bag = [fusion_ui.Item(1, 1017 + 144 * i, 440, t, None, self.frame) for i, t in enumerate((3, 3, 2, 2, 2))]
+        with patch.object(fusion_ui, "is_open", return_value=True), patch.object(fusion_ui, "select_keyword"), \
+                patch.object(fusion_ui, "open_window") as reopen, patch.object(shop, "run", shop.RunShop()), \
+                patch.object(theme, "run", theme.RunState(owned={fusion.SHARD})), \
+                patch.object(fusion_ui, "read_inventory", return_value=(bag, [])) as scan, \
+                patch.object(fusion_ui, "run_plan", side_effect=[fusion_ui.EXHAUSTED, fusion_ui.STALE_SLOT, None]):
+            shop.fuse_all(self.s, last_floor=True)
+        self.assertEqual(scan.call_count, 2)
+        reopen.assert_not_called()
+
+    def test_recipe_makes_tiers_available_again(self):
+        recipe = [fusion_ui.Item(-1, 1017, 375, 4, None, self.frame, recipe=True)]
+        run = shop.RunShop(exhausted={1, 3})
+        with patch.object(fusion_ui, "is_open", return_value=True), patch.object(fusion_ui, "select_keyword"), \
+                patch.object(shop, "run", run), patch.object(theme, "run", theme.RunState()), \
+                patch.object(fusion_ui, "read_inventory", side_effect=[([], recipe), ([], [])]), \
+                patch.object(fusion_ui, "run_plan", return_value="진혼"):
+            shop.fuse_all(self.s)
+        self.assertEqual(run.exhausted, set())
+
+    def test_last_shop_buys_fodder_only_when_one_is_enough(self):
+        def junk(*tiers):
+            return [fusion.Gift(i, t, None) for i, t in enumerate(tiers)]
+        self.assertEqual(fusion.completing_iv_tiers(junk(2)), set())          # 2판 5층: 3등급 2개가 필요한데 하나만 삼
+        self.assertIn(3, fusion.completing_iv_tiers(junk(3, 2)))
+        self.assertEqual(fusion.completing_iv_tiers(junk(3, 3, 2)), set())    # 이미 됨
+        self.assertEqual(fusion.needed_iv_fodder_tiers(junk(2)), {3})         # 마지막 상점이 아니면 모아 둔다
+
+    def test_similar_name_with_wrong_tier_is_not_shard(self):
+        for text, tier, expected in (("불꽃의편련", 2, ("", None)), ("불꽃의편련", 4, (fusion.SHARD, "burn"))):
+            with patch.object(shop.gifticon, "tier", return_value=tier), patch.object(shop, "_sold", return_value=False), \
+                    patch.object(shop.gifticon, "keyword", return_value=None), \
+                    patch.object(shop.ocr, "read", return_value=[ocr.Line(text, 0, 0, 10, 10)]):
+                it = shop.read_items(self.s, self.frame, range(1, 8))[0]
+            self.assertEqual((it.name, it.kw), expected)
+
+    def test_victory_screen_with_one_word_hidden(self):
+        ok = ("확인", 1690, 840)
+        for words, expected in (([("우수사원", 300, 150)], State.POPUP_CONFIRM), ([("승리", 1600, 200)], State.POPUP_CONFIRM),
+                                ([("승리", 700, 600)], None)):
+            with patch.object(theme, "ocr_floor", return_value=None):
+                got = situation.infer(self.s, self.frame, words + [ok])
+            self.assertEqual(got == State.POPUP_CONFIRM, expected is not None, words)
+
     def test_flicker_keeps_deadline(self):
         guard = runner.watchdog.Watchdog(0)
         for now in range(0, 90, 5):                     # 지도와 미인식을 오가도 지도 단계 시간은 이어진다

@@ -55,6 +55,8 @@ BURN_GIFTS = {
     "불꽃의 편린", "업화 조각", "달궈진 놋쇠", "부화하지 않은 불씨", "불타는 운명", "진혼", "훔쳐온 불꽃",
     "제식 복장 - 리우 협회",
 }
+BURN_IV = {"불꽃의 편린", "업화 조각", "달궈진 놋쇠", "부화하지 않은 불씨", "불타는 운명", "진혼", "훔쳐온 불꽃",
+           "제식 복장 - 리우 협회"}
 _BURN_BY_NORM = {"".join(b.split()): b for b in BURN_GIFTS}
 
 
@@ -225,19 +227,23 @@ def reserve_for_shard(junk: list[Gift]) -> list[Gift]:
     return high + two
 
 
+def completing_iv_tiers(junk: list[Gift]) -> set[int]:
+    """딱 1개만 더 사면 4등급 합성이 되는 잡동사니 등급. 2개 이상 모자라거나 이미 되면 빈 집합."""
+    base = _counts([g for g in junk if burn_fodder(g.tier, g.kw)])
+    if _steps_to_iv(base, MAX_MID_STEPS) is not None:
+        return set()
+    out = set()
+    for t in (1, 2, 3):
+        nxt = list(base)
+        nxt[t - 1] += 1
+        if _steps_to_iv(tuple(nxt), MAX_MID_STEPS) is not None:
+            out.add(t)
+    return out
+
+
 def needed_iv_fodder_tiers(junk: list[Gift]) -> set[int]:
     """1개만 더 사면 4등급(25점 이상) 합성이 완성되는 잡동사니 등급 집합. 아니면 {3}. IV는 보호한다."""
-    base = _counts([g for g in junk if burn_fodder(g.tier, g.kw)])
-    if _steps_to_iv(base, MAX_MID_STEPS) is None:
-        completing = set()
-        for t in (1, 2, 3):
-            nxt = list(base)
-            nxt[t - 1] += 1
-            if _steps_to_iv(tuple(nxt), MAX_MID_STEPS) is not None:
-                completing.add(t)
-        if completing:
-            return completing
-    return {3}
+    return completing_iv_tiers(junk) or {3}
 
 
 def burn_fodder(tier: int, kw: str | None) -> bool:
