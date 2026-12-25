@@ -264,12 +264,71 @@ class LogRegression(unittest.TestCase):
         self.assertEqual(fusion.needed_iv_fodder_tiers(junk(2)), {3})         # 마지막 상점이 아니면 모아 둔다
 
     def test_similar_name_with_wrong_tier_is_not_shard(self):
-        for text, tier, expected in (("불꽃의편련", 2, ("", None)), ("불꽃의편련", 4, (fusion.SHARD, "burn"))):
-            with patch.object(shop.gifticon, "tier", return_value=tier), patch.object(shop, "_sold", return_value=False), \
+        shard = (fusion.SHARD, "burn", 4)
+        for text, tier, price, expected in (("불꽃의편련", 2, 198, ("", None, 2)), ("불꽃의편련", 2, 379, shard),
+                                            ("불꽃의편련", 2, None, (fusion.SHARD, "burn", 2)), ("불꽃의편련", 4, 379, shard)):
+            with patch("bot.digits.read", return_value=price), patch.object(shop.gifticon, "tier", return_value=tier), patch.object(shop, "_sold", return_value=False), \
                     patch.object(shop.gifticon, "keyword", return_value=None), \
                     patch.object(shop.ocr, "read", return_value=[ocr.Line(text, 0, 0, 10, 10)]):
                 it = shop.read_items(self.s, self.frame, range(1, 8))[0]
-            self.assertEqual((it.name, it.kw), expected)
+            self.assertEqual((it.name, it.kw, it.tier), expected)
+
+    def test_price_cap_covers_misread_eight(self):
+        def cap(tier, price):
+            return shop.Item(0, "", None, tier, 0, 0, price).price_cap
+        self.assertEqual([cap(1, 140), cap(2, 199), cap(2, 200), cap(3, 256), cap(4, 379), cap(3, None)],
+                         [148, 199, 216, 256, 379, 271])
+
+    def _visit(self, floor, money, shelves, junk, owned=(), shard_after=None):
+        """상점 한 번을 흉내 낸다. shelves = 새로고침마다의 진열. (산 것, 유료 새로고침 수, 남은 코스트)"""
+        state = dict(money=money, page=0, paid=0)
+        bought = []
+        run = shop.RunShop(last_junk_tiers=list(junk))
+        stage = theme.RunState(floor=floor + 1, owned=set(owned))
+
+        def buy(s, it, frame):
+            if state["money"] < it.price:
+                return False
+            state["money"] -= it.price
+            shelves[state["page"]].remove(it)
+            bought.append(it.name)
+            return True
+
+        def refresh(s):
+            state["money"] -= (105, 120)[state["paid"]]
+            state["paid"] += 1
+            state["page"] = min(state["page"] + 1, len(shelves) - 1)
+            return True
+
+        def price(s, box):
+            return 1 if box == shop.REFRESH_PRICE_BOX else (105, 120, 135)[state["paid"]]
+        with patch.object(shop, "run", run), patch.object(theme, "run", stage), patch.object(shop, "close_popup"), \
+                patch.object(shop, "_clean_frame", return_value=self.frame), patch.object(controls, "park"), \
+                patch.object(shop, "cost", side_effect=lambda *a: state["money"]), patch.object(shop, "_price", side_effect=price), \
+                patch.object(shop, "read_items", side_effect=lambda *a: list(shelves[state["page"]])), \
+                patch.object(shop, "_buy", side_effect=buy), patch.object(shop, "keyword_refresh_burn", side_effect=refresh), \
+                patch.object(shop, "fuse_all"), patch.object(shop, "upgrade_burn"):
+            shop.on_shop(self.s, leave=False)
+        return bought, state["paid"], state["money"]
+
+    def test_shard_upgrade_cost_is_kept(self):
+        def gift(name, tier, price, kw=None):
+            return shop.Item(0, name, kw, tier, 0, 0, price)
+        # 6판 4층: 663으로 들어와 새로고침 225를 먼저 쓰고 재료를 사 195만 남았다. 재료부터 사면 300이 남는다
+        bought, paid, left = self._visit(4, 663, [[gift("재료", 3, 256)]], (3, 2))
+        self.assertEqual((bought, paid, left), (["재료"], 0, 407))
+        # 편린이 있으면 300이 남을 때만 화상을 산다
+        burn = lambda: [[gift("울화통", 2, 199, "burn")]]
+        self.assertEqual(self._visit(4, 520, burn(), (), {fusion.SHARD})[0], ["울화통"])
+        self.assertEqual(self._visit(4, 490, burn(), (), {fusion.SHARD})[0], [])
+        # 3층까지와, 편린을 얻을 길이 없는 마지막 상점에서는 남기지 않는다
+        self.assertEqual(self._visit(3, 490, burn(), (), {fusion.SHARD})[0], ["울화통"])
+        self.assertEqual(self._visit(5, 490, burn(), (1,))[0], ["울화통"])
+        self.assertEqual(self._visit(5, 250, burn(), (), {fusion.SHARD})[0], ["울화통"])     # 어차피 강화할 수 없음
+        # 3판 4층: 새로고침과 구매를 하고도 300 이상 남긴다 / 4판 4층: 두 번째 새로고침을 하지 않고 재료 값을 남긴다
+        goods = [[], [gift("울화통", 2, 199, "burn"), gift("솥", 2, 208, "burn"), gift("재료", 2, 198)], []]
+        self.assertEqual(self._visit(4, 1083, goods, (3, 3)), (["재료", "울화통", "솥"], 1, 373))
+        self.assertEqual(self._visit(4, 755, [[], [gift("재료", 3, 250)], []], (3, 2)), (["재료"], 1, 400))
 
     def test_victory_screen_with_one_word_hidden(self):
         ok = ("확인", 1690, 840)

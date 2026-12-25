@@ -33,6 +33,9 @@ log = logging.getLogger("shop")
 SLOT_X = [935, 1167, 1397, 1627]
 SLOT_ICON_Y = [397, 627]                  # 진열 아이콘 중심 (위 줄 / 아래 줄)
 SLOT_NAME_DY = 115                        # 아이콘 중심 → 이름 줄
+SLOT_PRICE = (-13, 66, 52, 95)            # 아이콘 중심 → 가격 숫자 (저장된 진열 474칸에서 모두 숫자가 읽힘)
+TIER_PRICE_MAX = {1: 158, 2: 216, 3: 271, 4: 400}    # 실제로 낸 가격의 최댓값 (구매 219건)
+IV_PRICE = 300                            # 이보다 비싸면 4등급. 실측: 3등급 최대 271 / 4등급 379 이상 (8을 0으로 읽어도 301)
 COST_BOX = (855, 175, 940, 235)           # 보유 코스트 숫자
 BTN = {
     "buy_ok":      (1120, 725, 240, 55),  # 구매 팝업 '구매'
@@ -67,6 +70,7 @@ BUY_MIN = 200                             # 새로고침·편린 재료(비화�
 MAX_REFRESH = 10                          # 안전장치
 MAX_PAID_REFRESH = 2                      # 코스트를 쓰는 새로고침은 상점마다 최대 2번 (사용자 결정 2026-11-30)
 UPGRADE_FROM_FLOOR = 4                    # 강화는 4층부터
+SHARD_UPGRADE_COST = 300                  # 4층부터 편린 '++' 비용을 남기고 산다 (사용자 결정 2026-12-25)
 UPGRADE_TIERS = (4, 3)                    # 화상 4등급 → 3등급 순으로 강화
 
 # 화상 조합식 재료 — 강화하지 않음 (조합식 목록은 bot/fusion.py)
@@ -88,6 +92,7 @@ class RunShop:
     upgraded: list[np.ndarray] = field(default_factory=list)  # 이번 판에 ++ 강화한 기프트 (강화 창 아이콘)
     last_junk_tiers: list[int] = field(default_factory=list)  # 직전 합성 후 남은 잡동사니 등급
     exhausted: set[int] = field(default_factory=set)          # 이번 판에 화상 기프트를 다 가진 등급 (합성해도 화상이 안 나옴)
+    shard_done: bool = False                                  # 이번 판에 편린을 ++ 했음
     paid: int = 0                                             # 이번 상점에서 쓴 유료 새로고침 횟수
 
     def reset(self) -> None:
@@ -95,6 +100,7 @@ class RunShop:
         self.upgraded.clear()
         self.last_junk_tiers.clear()
         self.exhausted.clear()
+        self.shard_done = False
         self.paid = 0
 
 
@@ -130,6 +136,13 @@ class Item:
     tier: int
     cx: int          # 아이콘 중심 (프레임 픽셀)
     cy: int
+    price: int | None = None
+
+    @property
+    def price_cap(self) -> int:
+        """아무리 비싸도 이 값. 가격의 8을 0으로 읽어 싸게 보는 일이 있어(약 6%) 등급별 최댓값과 함께 본다."""
+        top = TIER_PRICE_MAX.get(self.tier, 400)
+        return top if self.price is None else min(int(str(self.price).replace("0", "8")), max(top, self.price))
 
 
 SOLD_DY = -54                             # 아이콘 중심 → 위에 뜨는 '구매 완료' 글자
@@ -169,6 +182,7 @@ def close_popup(s: Screen) -> bool:
 
 def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) -> list[Item]:
     """진열칸 8개: 이름(OCR) + 키워드 배지 + 등급. 등급 0·'구매 완료'·스킬 교체 칸은 뺌."""
+    from bot import digits
     sc = s.scale
     skip = set(skip_slots)
     out = []
@@ -181,6 +195,11 @@ def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) ->
             t = gifticon.tier(frame, cx, cy, sc)
             if t == 0 or _sold(s, frame, x, y):
                 continue
+            dx1, dy1, dx2, dy2 = SLOT_PRICE
+            price = digits.read(frame, [v * sc for v in (x + dx1, y + dy1, x + dx2, y + dy2)], sc,
+                                shapes_only=True)
+            if price is not None and IV_PRICE <= price < 1000:
+                t = 4                           # 4등급 표시를 2등급으로 읽는 일이 있음 (2026-12-25 14:35 진짜 편린 379)
             ny = y + SLOT_NAME_DY
             box = [v * sc for v in (x - 110, ny - 22, x + 110, ny + 22)]
             # 1차 OCR(1.5배)에서 바로 화상 이름이 나오면 2.5배 생략 (속도 ↑); 모호할 때만 2.5배 재시도
@@ -194,8 +213,8 @@ def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) ->
                     n2 = " ".join(l.text for l in ocr.read(frame, box, upscale=2.5)).strip()
                     canon = fusion.canonical_burn_name(n2)
                     raw_name = n2 if canon else max((n1, n2), key=len)
-            if canon in fusion.BURN_IV and t != 4 and "".join(raw_name.split()) != "".join(canon.split()):
-                log.info("상점: '%s'를 %s(으)로 읽었지만 %d등급이라 다른 기프트로 봄", raw_name, canon, t)
+            if canon in fusion.BURN_IV and t != 4 and price is not None and "".join(raw_name.split()) != "".join(canon.split()):
+                log.info("상점: '%s'를 %s(으)로 읽었지만 가격이 %d이라 다른 기프트로 봄", raw_name, canon, price)
                 canon, raw_name = None, ""      # 비슷한 이름이 남으면 나중에 그 기프트를 가진 것으로 셀 수 있음
             burn_name = canon
             name = burn_name or raw_name
@@ -203,7 +222,7 @@ def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) ->
             kw = "burn" if burn_name else kw_raw
             if kw == "burn" and not burn_name:
                 kw = None                       # 배지만 화상처럼 보이는 경우(파열 등)는 믿지 않음
-            out.append(Item(slot, name, kw, t, cx, cy))
+            out.append(Item(slot, name, kw, t, cx, cy, price))
     return out
 
 
@@ -257,8 +276,10 @@ def burn_left(s: Screen) -> list[Item]:
 
 
 def buy_priority(s: Screen, allow_shard: bool = True,
-                 needed_tiers: set[int] | tuple[int, ...] = (3,)) -> set[int]:
-    """화상 기프트 우선 구매(>= 100). 부족한 조합식 재료를 최우선으로, 편린 재료는 allow_shard=True이고 코스트 >= 200일 때만."""
+                 needed_tiers: set[int] | tuple[int, ...] = (3,), reserve: int = 0) -> set[int]:
+    """화상 기프트 우선 구매(>= 100). 부족한 조합식 재료를 최우선으로, 편린 재료는 allow_shard=True이고 코스트 >= 200일 때만.
+
+    reserve: 사고 난 뒤 이만큼 남지 않으면 사지 않는다."""
     from bot import theme
     done: set[int] = set()                # 이번 진열에서 산 칸 / 비싸서 못 산 칸 (새로고침하면 새로 시작)
     failed: set[int] = set()              # 코스트 부족 등으로 못 산 칸 → 같은 진열에서 재시도 방지
@@ -287,6 +308,7 @@ def buy_priority(s: Screen, allow_shard: bool = True,
         cands = [
             i for i in shelf
             if i.slot not in done and (i.kw in kws or (need_shard and i.tier in tier_set))
+            and (not reserve or c - i.price_cap >= reserve)
         ]
         if not cands:
             return failed
@@ -305,6 +327,24 @@ def buy_priority(s: Screen, allow_shard: bool = True,
         if not _buy(s, it, frame):
             failed.add(it.slot)
     return failed
+
+
+def buy_last_fodder(s: Screen) -> bool:
+    """하나만 더 사면 편린 합성이 될 때, 진열에서 그 재료를 가장 싼 것으로 하나 산다."""
+    needed = fusion.completing_iv_tiers([fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)])
+    if not needed:
+        return False
+    frame = _clean_frame(s)
+    c = cost(s, frame)
+    items = [i for i in read_items(s, frame) if i.kw != "burn" and i.tier in needed]
+    for it in sorted(items, key=lambda i: i.price_cap):
+        if c is None or c < it.price_cap:
+            break
+        log.info("상점: 편린 재료로 %d등급 %s 구매 시도", it.tier, it.name)
+        if _buy(s, it, frame):
+            run.last_junk_tiers.append(it.tier)
+            return True
+    return False
 
 
 def _shot(s: Screen, tag: str) -> None:
@@ -710,6 +750,7 @@ def upgrade_burn(s: Screen) -> None:
                 diagnostics.evidence("unverified", s.grab(), category="upgrade")
             break
         run.upgraded.append(snap)
+        run.shard_done = run.shard_done or name == fusion.SHARD
         log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, budget, budget - spent)
         budget -= spent
     if not found:
@@ -762,7 +803,36 @@ def on_shop(s: Screen, leave: bool = True) -> None:
     floor = current_floor()
     log.info("상점: %s층, 코스트 %s, 살 키워드 %s", floor if floor else "?", cost(s),
              " → ".join(KO[k] for k in wanted_keywords()))
-    buy_priority(s, allow_shard=False)
+    late = floor is not None and floor >= UPGRADE_FROM_FLOOR
+    last = (floor or 0) >= 5
+
+    def has_shard() -> bool:
+        return fusion.has(set(theme.run.owned), fusion.SHARD)
+
+    if late and not has_shard():
+        # 보관 기록은 지난 상점 것이라 그 뒤에 얻은 기프트가 빠져 있다 → 먼저 합성해 재료가 얼마나 모자란지 안다
+        fuse_all(s)
+        close_popup(s)
+
+    def completing() -> set[int]:
+        return fusion.completing_iv_tiers([fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)])
+
+    def purchase() -> int:
+        """편린 재료 → 화상 순으로 사고, 남겨야 할 코스트를 돌려준다."""
+        if late and not has_shard():
+            buy_last_fodder(s)                 # 편린을 얻는 것이 먼저라 강화 비용을 남기지 않고 산다
+        keep = SHARD_UPGRADE_COST if late and not run.shard_done else 0
+        if last:                               # 마지막 상점: 강화할 편린이나 돈이 없으면 남겨도 쓸 곳이 없다
+            junk = [fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)]
+            c = cost(s)
+            if (c is not None and c < keep) or not (has_shard() or completing() or fusion.plan_iv(junk, "")):
+                keep = 0
+        if keep and not has_shard() and completing():
+            keep += TIER_PRICE_MAX[3]          # 새로고침 뒤에 나올 재료 값
+        buy_priority(s, allow_shard=False, reserve=keep)
+        return keep
+
+    keep = purchase()
     for i in range(MAX_REFRESH):
         close_popup(s)
         c = cost(s)
@@ -783,23 +853,22 @@ def on_shop(s: Screen, leave: bool = True) -> None:
                 break
             run.paid += 1
             # 새로고침 후에도 200 이상 남아야 나온 화상 기프트를 살 수 있음 (실측: 223에서 210 새로고침 → 13, 살 돈 없음)
-            if c - price < BUY_MIN:
-                log.info("상점: 새로고침(%d) 하면 %d만 남음 < %d → 새로고침 멈춤", price, c - price, BUY_MIN)
+            need = max(keep, BUY_MIN + min(keep, SHARD_UPGRADE_COST))
+            if c - price < need:
+                log.info("상점: 새로고침(%d) 하면 %d만 남음 < %d → 새로고침 멈춤", price, c - price, need)
                 break
             log.info("상점: 코스트 %d → 화상 키워드 새로고침 (가격 %s, %d번째)", c, price, i + 1)
             if not keyword_refresh_burn(s):
                 break
-        buy_priority(s, allow_shard=False)
+        keep = purchase()
     # 화상 구매·새로고침이 모두 끝난 뒤 여유 코스트(>=200)가 남고 편린이 없으면 부족한 편린 재료 등급 구매
     c_after = cost(s)
-    if not fusion.has(set(theme.run.owned), fusion.SHARD) and c_after is not None and c_after >= BUY_MIN:
+    # 4층부터는 하나로 되는 재료를 위에서 이미 샀다. 마지막 상점에서 모자란 채로 사 두면 쓸 곳이 없다.
+    if not has_shard() and not (late and (last or completing())) and c_after is not None and c_after >= BUY_MIN:
         junk = [fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)]
-        # 마지막 상점에서는 하나만 사서 합성이 될 때만 산다. 모자란 채로 사 두어도 쓸 곳이 없다.
-        last = (floor or 0) >= 5
-        needed = fusion.completing_iv_tiers(junk) if last else fusion.needed_iv_fodder_tiers(junk)
-        log.info("상점: 편린 미보유 (보관 잡동사니 %s) → 필요 재료 등급 %s", run.last_junk_tiers, sorted(needed) or "없음")
-        if needed:
-            buy_priority(s, allow_shard=True, needed_tiers=needed)
+        needed = fusion.needed_iv_fodder_tiers(junk)
+        log.info("상점: 편린 미보유 (보관 잡동사니 %s) → 필요 재료 등급 %s", run.last_junk_tiers, sorted(needed))
+        buy_priority(s, allow_shard=True, needed_tiers=needed, reserve=keep)
     close_popup(s)
     fuse_all(s, last_floor=(floor or 0) >= 5)
     close_popup(s)
