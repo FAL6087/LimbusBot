@@ -31,6 +31,7 @@ REQUIRED_TEMPLATES = (
 BACKOFF = (1, 2, 5, 10, 20, 30)         # 일시 오류 재시도 간격(초). 이만큼 연속 실패하면 멈춘다
 HOME = (State.LOBBY, State.DRIVER_SEAT, State.MD_ENTRY)
 ON_MAP = (State.MAP, State.NODE_PANEL, State.UNKNOWN, State.POPUP_CONFIRM)
+PLAYING = (State.BATTLE_PREP, State.EVENT, State.SHOP, State.THEME_PACK)     # 판이 계속되고 있다는 확실한 증거
 GIFTS = (State.THEME_GIFT_CHOICE, State.REWARD_GIFT)
 
 
@@ -236,6 +237,9 @@ class Runner:
             diagnostics.event("run", what="start")
         elif cur == State.DEFEAT:
             self._defeated = self._settling = True
+        elif self._defeated and cur in PLAYING:
+            log.info("패배로 읽었지만 판이 계속됨 → 패배 표시 취소")
+            self._defeated = self._settling = False
         elif cur == State.RUN_COMPLETE:
             self._settling = True
         elif self._settling and cur in HOME:

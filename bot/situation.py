@@ -49,6 +49,16 @@ def _any(lines: list[Line], *words: str, box=None) -> bool:
     return any(_has(lines, w, box=box) for w in words)
 
 
+def defeat_title(lines: list[Line]) -> bool:
+    """패배 결과 문구. '합 패배 시 …' 같은 스킬·기프트 설명은 결과 화면이 아니다."""
+    for t, _, _ in lines:
+        if re.search(r"(전투|탐사)(에서)?(패배|실패)(?!시|한|할|하면)", t):
+            return True
+        if (t == "패배" or re.search(r"패배(했|하였)습니다", t)) and _any(lines, "확인", "포기", "보상", "돌아가기"):
+            return True
+    return False
+
+
 def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> State | None:
     """글자로 추론한 상태. 모르면 None. (우선순위: 겹쳐 뜨는 팝업 → 화면)"""
     lines = read_lines(s, frame) if lines is None else lines
@@ -80,8 +90,7 @@ def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> Stat
     if _has(lines, "NOWLOADING"):
         return State.LOADING
 
-    if (_any(lines, "전투패배", "탐사실패", "탐사패배")
-            or (_has(lines, "패배") and _any(lines, "확인", "포기", "보상", "돌아가기"))):
+    if defeat_title(lines):
         return State.DEFEAT
 
     # 판 끝 '탐사 완료' 결과 화면 (별의 가호 요약 페이지도 있어서 별의 가호보다 먼저 확인)
