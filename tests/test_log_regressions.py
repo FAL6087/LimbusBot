@@ -169,6 +169,18 @@ class LogRegression(unittest.TestCase):
         self.assertEqual((it.kw, it.unsure), ("burn", False))
         report.assert_not_called()
 
+    def test_failed_recipe_does_not_skip_glow_check(self):
+        # 실패한 조합식은 목록에 남아 있다. 그것만 보고 빛 확인을 건너뛰면 새 화상 기프트를 재료로 고를 수 있다
+        recipe = fusion_ui.Item(-1, 1017, 375, 3, None, self.frame, recipe=True)
+        junk = fusion_ui.Item(-1, 1161, 578, 3, None, self.frame)
+        self.addCleanup(setattr, fusion_ui, "_fused_at", None)
+        fusion_ui._fused_at = 0.0
+        for skip, checked in ((0, False), (1, True)):
+            with patch.object(fusion_ui, "_visible", return_value=[recipe, junk]), \
+                    patch.object(fusion_ui, "_glowing", return_value=False) as glow:
+                fusion_ui._visible_after_fuse(self.s, self.frame, -1, skip)
+            self.assertEqual(glow.called, checked, skip)
+
     def test_new_gift_glow_never_ends(self):
         it, spent, report = self._read_after_fuse(lambda t: None, 999)
         self.assertTrue(it.unsure)
