@@ -291,6 +291,7 @@ class LogRegression(unittest.TestCase):
                 return False
             state["money"] -= it.price
             shelves[state["page"]].remove(it)
+            stage.owned.add(it.name)
             bought.append(it.name)
             return True
 
@@ -325,6 +326,11 @@ class LogRegression(unittest.TestCase):
         self.assertEqual(self._visit(3, 490, burn(), (), {fusion.SHARD})[0], ["울화통"])
         self.assertEqual(self._visit(5, 490, burn(), (1,))[0], ["울화통"])
         self.assertEqual(self._visit(5, 250, burn(), (), {fusion.SHARD})[0], ["울화통"])     # 어차피 강화할 수 없음
+        # 진짜 편린이 진열되면 재료나 남길 돈보다 먼저 산다 (13:32 실행 2판 5층)
+        real = [[gift("재료", 3, 250), gift("울화통", 2, 199, "burn"), gift(fusion.SHARD, 4, 379, "burn")]]
+        self.assertEqual(self._visit(5, 783, real, (3, 2)), ([fusion.SHARD], 0, 404))
+        # 마지막 상점에서 재료가 끝내 안 나오면 남긴 돈으로 화상을 산다
+        self.assertEqual(self._visit(5, 640, burn(), (3, 2))[0], ["울화통"])
         # 3판 4층: 새로고침과 구매를 하고도 300 이상 남긴다 / 4판 4층: 두 번째 새로고침을 하지 않고 재료 값을 남긴다
         goods = [[], [gift("울화통", 2, 199, "burn"), gift("솥", 2, 208, "burn"), gift("재료", 2, 198)], []]
         self.assertEqual(self._visit(4, 1083, goods, (3, 3)), (["재료", "울화통", "솥"], 1, 373))

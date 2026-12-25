@@ -308,12 +308,14 @@ def buy_priority(s: Screen, allow_shard: bool = True,
         cands = [
             i for i in shelf
             if i.slot not in done and (i.kw in kws or (need_shard and i.tier in tier_set))
-            and (not reserve or c - i.price_cap >= reserve)
+            and (not reserve or c - i.price_cap >= reserve or i.name == fusion.SHARD)    # 진짜 편린은 남길 돈보다 먼저
         ]
         if not cands:
             return failed
 
         def _rank(item: Item) -> tuple[int, int]:
+            if item.name == fusion.SHARD:
+                return (-1, 0)
             if item.kw in kws:
                 is_missing_ing = bool(item.name and any(fusion.has({item.name}, ing) for ing in missing_ings))
                 return (0 if is_missing_ing else 1, -item.tier)
@@ -336,7 +338,10 @@ def buy_last_fodder(s: Screen) -> bool:
         return False
     frame = _clean_frame(s)
     c = cost(s, frame)
-    items = [i for i in read_items(s, frame) if i.kw != "burn" and i.tier in needed]
+    shelf = read_items(s, frame)
+    if c is not None and any(i.name == fusion.SHARD and c >= i.price_cap for i in shelf):
+        return False                       # 진짜 편린을 살 수 있으면 재료는 필요 없다
+    items = [i for i in shelf if i.kw != "burn" and i.tier in needed]
     for it in sorted(items, key=lambda i: i.price_cap):
         if c is None or c < it.price_cap:
             break
@@ -862,6 +867,10 @@ def on_shop(s: Screen, leave: bool = True) -> None:
                 break
         keep = purchase()
     # 화상 구매·새로고침이 모두 끝난 뒤 여유 코스트(>=200)가 남고 편린이 없으면 부족한 편린 재료 등급 구매
+    if last and keep and not has_shard() and not fusion.plan_iv(
+            [fusion.Gift(i, t, None) for i, t in enumerate(run.last_junk_tiers)], ""):
+        log.info("상점: 마지막 상점에서 편린을 만들 수 없음 → 남겨 둔 코스트로 화상 구매")
+        buy_priority(s, allow_shard=False)
     c_after = cost(s)
     # 4층부터는 하나로 되는 재료를 위에서 이미 샀다. 마지막 상점에서 모자란 채로 사 두면 쓸 곳이 없다.
     if not has_shard() and not (late and (last or completing())) and c_after is not None and c_after >= BUY_MIN:
