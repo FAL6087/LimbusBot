@@ -65,7 +65,7 @@ def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> Stat
             and _has(lines, "승리", box=(1100, 0, 1920, 400))
             and (button := safe_button(lines)) and button[0] == "확인"):
         return State.POPUP_CONFIRM
-    if pass_level_button(lines):
+    if pass_level_button(lines) or resume_button(lines):
         return State.POPUP_CONFIRM
     if _any(lines, "기프트를획득", "기프트획득완료") or _has(lines, "GIFT", "획득했습니다"):
         return State.POPUP_GIFT_ACQUIRED
@@ -150,6 +150,15 @@ def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> Stat
     return None
 
 
+def resume_button(lines: list[Line]) -> Line | None:
+    """하다 만 판의 '던전 진행도' 창(탐사 재개/탐사 중단/취소)에서 '탐사 재개'만 허용."""
+    if not _has(lines, "탐사중단", box=(780, 630, 1140, 705)):
+        return None
+    buttons = [(t, x, y) for t, x, y in lines
+               if t == "탐사재개" and 780 <= x <= 1140 and 560 <= y <= 635]
+    return buttons[0] if len(buttons) == 1 else None
+
+
 def pass_level_button(lines: list[Line]) -> Line | None:
     """패스 레벨 상승 팝업의 확인만 허용. 장식이 '열'로 판독될 수 있다."""
     if not _has(lines, "패스레벨상승", box=(620, 240, 1300, 500)):
@@ -168,9 +177,9 @@ def safe_button(lines: list[Line]) -> tuple[str, float, float] | None:
        (예: 상점 합성 창에 갇힘 → 닫기)
     2) 버튼이 '확인'류 하나뿐인 안내 창이고 위험한 낱말(구매·포기·합성 …)이 없으면 그걸 누름
     """
-    level = pass_level_button(lines)
-    if level:
-        return level
+    known = pass_level_button(lines) or resume_button(lines)
+    if known:
+        return known
     # 버튼 앞의 기호(X 취소, ✓ 확인)가 글자로 같이 읽힘 → 떼고 비교
     btns = [(t.lstrip("XxVv✓✕×"), x, y) for t, x, y in lines if y > 400]
     back = [b for b in btns if b[0] in BACK_BUTTONS]

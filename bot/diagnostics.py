@@ -225,7 +225,9 @@ class Session(logging.Handler):
                 stat.places[location()] += 1
             if level in ISSUE_LEVELS:
                 self.issues.append(row)
-            if self.watch and (level in ISSUE_LEVELS or kind == "failure"):
+            # 안내 등급이라도 data에 photo=True를 주면 전후 사진을 남긴다 (정상일 수도 있어 경고로 세지 않는 일).
+            photo = kind == "log" and (data.get("data") or {}).get("photo")
+            if self.watch and (level in ISSUE_LEVELS or kind == "failure" or photo):
                 key = data.get("code") or data.get("source") or kind
                 self.shots[key] += 1
                 if self.shots[key] <= INCIDENTS_PER_CODE or kind == "failure":
@@ -339,7 +341,7 @@ class Session(logging.Handler):
             for name in TRACES:         # 마지막 300건으로는 여러 판의 경고를 셀 수 없다
                 if (self.folder / name).is_file():
                     z.write(self.folder / name, name)
-            for folder in sorted((self.folder / "incidents").glob("[0-9]*"))[-6:]:
+            for folder in sorted((self.folder / "incidents").glob("[0-9]*"))[-12:]:
                 for item in folder.iterdir():
                     if item.is_file():
                         z.write(item, item.relative_to(self.folder).as_posix())

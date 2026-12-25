@@ -222,6 +222,20 @@ def team_ok(s: Screen, frame) -> bool:
     return False
 
 
+def _team_row(s: Screen, frame) -> tuple[float, float] | None:
+    """편성 목록에서 '화상·진동 #1' 줄의 중심 (1920x1080 기준). 번호까지 읽힌 한 줄만 인정한다.
+
+    첫 칸 위치는 고정이 아니다 (실측: 머리 428 기준 503일 때도, 470일 때도 있음).
+    """
+    box = [v * s.scale for v in TEAM_LIST_BOX]
+    for scale in ({}, {"upscale": 2}):
+        rows = [ln for ln in ocr.read(frame, box, **scale)
+                if re.search(r"화상.동1(?!\d)", ocr.squash(ln.text))]
+        if len(rows) == 1:
+            return rows[0].cx / s.scale, rows[0].cy / s.scale
+    return None
+
+
 def select_team(s: Screen) -> bool:
     """편성 선택 (화상·하드: 맨 위 '화상·진동 #1', 구멍런: 목록에서 키워드 검색)."""
     prof = profiles.current()
@@ -254,10 +268,15 @@ def select_team(s: Screen) -> bool:
         controls.scroll(+6)                         # 목록 맨 위로
         time.sleep(0.4)
         frame = s.grab()
-        hdr = s.find("team/list_header", frame, threshold=0.8)
-        top_y = ((hdr.y - s.region["top"]) / s.scale + TEAM_FIRST_DY) if hdr else 500
-        log.info("편성: 맨 위 칸 클릭 (y=%.0f)", top_y)
-        controls.click_at(s.region, 195, top_y, 140, 40, delay=0.6)
+        row = _team_row(s, frame)
+        if row:
+            top_y = row[1]
+            log.info("편성: '화상·진동 #1' 줄 클릭 (y=%.0f)", top_y)
+        else:
+            hdr = s.find("team/list_header", frame, threshold=0.8)
+            top_y = ((hdr.y - s.region["top"]) / s.scale + TEAM_FIRST_DY) if hdr else 500
+            log.info("편성: 이름을 못 읽음 → 맨 위 칸 클릭 (y=%.0f)", top_y)
+        controls.click_at(s.region, 195, top_y, 140, 30 if row else 40, delay=0.6)
         if team_ok(s, s.grab()):
             log.info("편성: 화상·진동 #1 선택됨")
             return True

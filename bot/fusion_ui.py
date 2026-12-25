@@ -476,13 +476,37 @@ def expected_is_burn(s: Screen, frame=None) -> bool:
     return best >= 0.60
 
 
+SLOT_FILLED_STD = 10      # 재료 칸 가운데 밝기의 흩어짐. 실측: 빈 칸 1 / 커서가 올라간 빈 칸 5 / 사라지는 중 14 / 재료 19 이상
+
+
+def filled_slots(s: Screen) -> list[tuple[int, int]]:
+    """재료가 실제로 놓여 있는 칸."""
+    frame, sc = s.grab(), s.scale
+    out = []
+    for x, y in SLOTS:
+        patch = crop_box(frame, [int(v * sc) for v in (x - 35, y - 35, x + 35, y + 35)])
+        if patch.size and float(cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY).std()) > SLOT_FILLED_STD:
+            out.append((x, y))
+    return out
+
+
 def clear_slots(s: Screen) -> None:
-    """재료 칸에 남아 있는 기프트를 뺌 (합성 창을 유지한 채 재시도할 때만 사용; 닫을 때는 호출 불필요)."""
-    for _ in range(4):
-        if expected_tier(s) == 0:
+    """재료 칸에 남아 있는 기프트를 뺌 (합성 창을 유지한 채 재시도할 때만 사용; 닫을 때는 호출 불필요).
+
+    '예상 결과'는 재료가 덜 찼을 때도 비어 있어서 칸 그림으로 확인한다. 하나를 빼면 나머지가 다른 칸으로
+    옮겨 갈 수 있으므로 (2026-12-25 14:04: 왼쪽 재료가 오른쪽으로) 한 번에 하나씩 빼고 다시 본다."""
+    empty = 0
+    for _ in range(10):
+        filled = filled_slots(s)
+        if filled:
+            empty = 0
+            controls.click_at(s.region, *filled[0], 60, 60, delay=0.35)
+            continue
+        empty += 1
+        if empty == 2:                     # 옮겨 가는 중에 잠깐 비어 보일 수 있어 두 번 확인
             return
-        for x, y in SLOTS:
-            controls.click_at(s.region, x, y, 60, 60, delay=0.25)
+        time.sleep(0.2)
+    log.info("합성: 재료 칸을 비우지 못함 %s", filled_slots(s))
 
 
 WISH_BOX = (396, 743, 424, 771)           # '소원 빌기' 체크칸 (밝기 실측: 꺼짐 ≈23 / 켜짐 ≈86)
