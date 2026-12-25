@@ -44,6 +44,11 @@ CLEAR_Y = (360, 685)                      # 아이콘 중심이 이 안이면 �
 LIST_HOVER = (1300, 560, 500, 300)
 ICON_SCALE = 1.32                         # 목록 아이콘 = 상점 아이콘의 약 1.32배 (등급·배지 읽기용)
 KW_BURN_MIN, KW_VIB_MIN = 0.88, 0.82      # 실측: 화상 0.92~0.93 / 다른 키워드 최대 0.83, 진동 0.87 / 최대 0.73
+# 합성 직후 새 기프트 둘레의 주황색 빛이 배지를 가려 화상도 '배지 없음'으로 읽힌다 (2026-12-25 14:04 업화 조각:
+# 확인을 누르고 0.28초 뒤 점수 0.926 / 0.60초 뒤 0.632). 언제 사라지는지는 모르므로 시간이 아니라 밝기로 기다린다.
+GLOW_EDGE = 60                            # 칸 위쪽 테두리 밝기. 실측: 보통 최대 50 (405칸) / 빛날 때 114. 모의 계산으로 70부터 오독
+GLOW_START = 0.9                          # 확인을 누르고 이만큼은 지나야 빛이 시작됐는지 알 수 있음
+GLOW_WAIT = 6.0                           # 한 화면에서 빛이 사라지기를 기다리는 최대 시간
 EXPECT_TIER_BOX = (448, 680, 505, 727)    # '예상 결과' 등급 숫자
 EXPECT_FLAME_BOX = (575, 678, 655, 728)   # '예상 결과' 화상 불꽃 아이콘 영역
 RESULT_NAME_BOX = (490, 620, 745, 720)    # 획득 창 이름 칸
@@ -60,6 +65,7 @@ class Item:
     kw: str | None
     icon: np.ndarray   # 같은 칸인지 비교용
     recipe: bool = False   # '합성 가능' (조합식 결과)
+    unsure: bool = False   # 합성 직후 빛 때문에 배지를 믿을 수 없음 → 재료로 쓰지 않음
 
 
 def badge_visible(y: float) -> bool:
@@ -77,6 +83,8 @@ def is_open(s: Screen, frame=None) -> bool:
 
 
 def open_window(s: Screen) -> bool:
+    global _fused_at
+    _fused_at = None
     reset_view()
     for attempt in range(2):
         controls.click_at(s.region, *BTN["open"][:2], 54, 24, delay=0.5)
@@ -117,6 +125,7 @@ def _scroll(s: Screen, n: int) -> None:
 #    0 = 맨 위에서 휠 1칸 → 제목이 사라지고 줄이 딱 맞음 (첫 줄 y≈375, 3줄이 다 보임)
 #    k = 그 상태에서 휠 2칸씩 k번 → 정확히 한 줄씩 내려감
 _cur_view: int | None = None
+_fused_at: float | None = None            # 합성 결과 창을 닫은 시각. 목록을 한 번 다 읽으면 None
 ALIGN_NOTCH = -1
 ROW_NOTCH = -3
 
@@ -280,6 +289,52 @@ def _visible(s: Screen, frame, view: int) -> list[Item]:
     return out
 
 
+def _glowing(frame, it: Item, sc: float) -> bool:
+    crop = crop_box(frame, [int(v * sc) for v in (it.x - 30, it.y - 58, it.x + 45, it.y - 50)])
+    return bool(crop.size) and float(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).mean(axis=1).max()) > GLOW_EDGE
+
+
+def _visible_after_fuse(s: Screen, frame, view: int) -> tuple[np.ndarray, list[Item]]:
+    """합성 직후의 (화면, 칸들). 재료 후보에 빛이 없고 연속 두 번 똑같이 읽힐 때까지 다시 본다.
+
+    빛이 남아 있으면 두 번 다 똑같이 틀릴 수 있어 결과가 같은지만 봐서는 안 된다.
+    끝까지 확인하지 못한 칸은 unsure 로 표시한다."""
+    items = _visible(s, frame, view)
+    if any(it.recipe for it in items):
+        return frame, items                    # 조합식은 재료를 게임이 채우므로 배지를 볼 필요 없음
+    early = GLOW_START - (time.time() - _fused_at)
+    if early > 0:
+        time.sleep(early)
+        frame = s.grab()
+        items = _visible(s, frame, view)
+    start, nudged = time.time(), False
+    before: list[Item] = []
+    while True:
+        doubtful = [it for it in items if fusion.burn_fodder(it.tier, it.kw) and badge_visible(it.y)
+                    and (_glowing(frame, it, s.scale) or not any(
+                        abs(it.x - b.x) < 5 and abs(it.y - b.y) < 5 and (it.tier, it.kw) == (b.tier, b.kw)
+                        for b in before))]
+        waited = time.time() - start
+        if not doubtful:
+            if waited > 1:
+                log.info("합성: 새 기프트 빛이 사라질 때까지 %.1f초 기다림", waited)
+            return frame, items
+        if waited >= GLOW_WAIT:
+            break
+        if waited >= GLOW_WAIT / 2 and not nudged:
+            nudged = True
+            _dismiss(s)                        # 시간이 아니라 클릭으로 사라지는 빛일 수도 있음
+        before = items
+        time.sleep(0.25)
+        frame = s.grab()
+        items = _visible(s, frame, view)
+    for it in doubtful:
+        it.unsure = True
+    if doubtful:
+        codes.report("FUS-103", "%s", [(it.view, it.x, it.y, it.tier) for it in doubtful], photo=True)
+    return frame, items
+
+
 def _calm_grab(s: Screen):
     """커서를 목록 밖으로 빼고(칸 위에 있으면 설명창이 떠서 칸을 가림) 잠깐 기다린 뒤 캡처."""
     controls.park(s.region, avoid=[(900, 280, 1720, 800), (250, 240, 860, 800)])
@@ -325,7 +380,7 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
     맨 위에서 시작해 스크롤할 때마다 '실제로 몇 px 올라갔는지'를 화면끼리 맞춰서 재고,
     각 칸을 '맨 위 기준 절대 위치'로 기록 → 겹쳐 보인 칸은 한 번만 셈. 더 안 움직이면(끝) 바로 멈춤.
     """
-    global _cur_view
+    global _cur_view, _fused_at
     _to_top(s)
     owned: list[Item] = []
     recipes: list[Item] = []
@@ -354,7 +409,11 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
             if d < 5:
                 break                          # 끝까지 내려옴 (더 스크롤해도 안 움직임) → 그만
             offset += d
-        for it in _visible(s, frame, view):
+        if _fused_at is None:
+            seen_now = _visible(s, frame, view)
+        else:
+            frame, seen_now = _visible_after_fuse(s, frame, view)
+        for it in seen_now:
             if it.recipe:
                 if view == -1:
                     recipes.append(it)         # '합성 가능' 칸은 맨 위 화면에서만
@@ -368,6 +427,8 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
                     prev_it.tier = 4
                 if it.kw == "burn" or (it.kw and not prev_it.kw):
                     prev_it.kw = it.kw
+                if badge_visible(it.y) and not it.unsure:
+                    prev_it.unsure = False
                 # 잘려 있던 칸이 다음 화면에서 온전히 보이면 위치·아이콘 교체.
                 # 한 칸 스크롤한 화면에서 이 줄은 y≈646에 온다. 예전 상한 645는 1px 차이로 늘 놓쳤다.
                 if not badge_visible(prev_it.y) and badge_visible(it.y):
@@ -377,6 +438,7 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
             owned.append(it)
         if view == -1 and recipes:
             _cur_view = -1
+            _fused_at = None
             log.info("합성: 맨 위 조합식 %d개 발견 → 스크롤 없이 즉시 조합", len(recipes))
             return owned, recipes
         prev = frame
@@ -384,6 +446,7 @@ def read_inventory(s: Screen) -> tuple[list[Item], list[Item]]:
         if reached_bottom:
             break                              # 스크롤바가 맨 아래 → 더 굴리지 않음
     _cur_view = None if not reached_bottom else _cur_view
+    _fused_at = None
     log.info("합성: 목록 %d줄 내려서 %d개 읽음 (조합식 %d개)", max(view, 0), len(owned), len(recipes))
     return owned, recipes
 
@@ -591,7 +654,7 @@ def read_result_name(s: Screen, frame, box=RESULT_NAME_BOX) -> str:
 
 def _do_fuse(s: Screen) -> str:
     """합성 → 확인 → 결과 이름 읽기 → 확인. 결과 이름 반환."""
-    global _cur_view
+    global _cur_view, _fused_at
     _cur_view = None
     _at(s, "fuse", 0.5)
     _at(s, "confirm", 0.15)
@@ -602,6 +665,7 @@ def _do_fuse(s: Screen) -> str:
     name = fusion.canonical_burn_name(raw) or fusion.canonical_hole_name(raw) or raw
     if config.DEBUG:
         diagnostics.evidence("result", frame, category="fusion")
+    _fused_at = time.time()
     _at(s, "result_ok", 0.20)
     end = time.time() + 1.2
     while time.time() < end and s.exists("entry/popup_gift_acquired") is True:
@@ -622,7 +686,8 @@ def run_plan(s: Screen, plan: fusion.Plan, items: list[Item], recipes: list[Item
         picked = sorted((items[g.slot] for g in plan.parts), key=lambda it: (it.view, it.y, it.x))
         log.info("합성: 재료 칸 %s", [(it.view, it.x, it.y, it.tier) for it in picked])
         if plan.kind in ("burn", "mid") and any(
-                not fusion.burn_fodder(it.tier, it.kw) or it.recipe or not badge_visible(it.y) for it in picked):
+                not fusion.burn_fodder(it.tier, it.kw) or it.recipe or it.unsure
+                or not badge_visible(it.y) for it in picked):
             codes.report("FUS-203")
             return None
         for it in picked:

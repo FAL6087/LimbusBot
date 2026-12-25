@@ -401,6 +401,7 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
             if clipped and not recipes:
                 codes.report("FUS-101", "%s", [(items[i].view, items[i].x, items[i].y, items[i].tier) for i in clipped])
                 owned = [g for g in owned if g.slot not in clipped]
+            owned = [g for g in owned if not items[g.slot].unsure]     # 합성 직후 빛이 남은 칸 (FUS-103)
             junk = [g for g in owned if fusion.burn_fodder(g.tier, g.kw)]
             protected = [(it.view, it.x, it.y, it.kw) for it in items if it.tier == 4]
             if protected:
