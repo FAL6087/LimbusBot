@@ -114,6 +114,66 @@ class LogRegression(unittest.TestCase):
             self.assertEqual(scan.call_count, 2)
             reopen.assert_called_once()
 
+    def _read_after_fuse(self, reads, glow_until):
+        """합성 직후 목록 읽기. reads(t) = 새 기프트의 배지, glow_until = 빛이 사라지는 시각 (확인 클릭 기준)."""
+        clock = [0.0]
+
+        def tick(sec):
+            clock[0] += sec
+
+        def visible(s, frame, view):
+            tick(0.05)
+            return [fusion_ui.Item(view, 1017, 440, 3, reads(clock[0]), self.frame[:32, :32, 0]),
+                    fusion_ui.Item(view, 1161, 440, 3, "burn", self.frame[:32, :32, 0])]
+        self.addCleanup(setattr, fusion_ui, "_fused_at", None)
+        fusion_ui._fused_at = 0.0
+        with patch.object(fusion_ui.time, "time", side_effect=lambda: clock[0]), \
+                patch.object(fusion_ui.time, "sleep", side_effect=tick), \
+                patch.object(fusion_ui, "_to_top"), patch.object(fusion_ui, "_calm_grab", return_value=self.frame), \
+                patch.object(fusion_ui, "at_bottom", return_value=True), patch.object(fusion_ui, "_dismiss"), \
+                patch.object(fusion_ui, "_glowing", side_effect=lambda f, it, sc: 0.3 < clock[0] < glow_until), \
+                patch.object(fusion_ui, "_visible", side_effect=visible), \
+                patch.object(fusion_ui.codes, "report") as report:
+            owned, _ = fusion_ui.read_inventory(self.s)
+        self.assertIsNone(fusion_ui._fused_at)
+        return owned[0], clock[0], report
+
+    def test_new_gift_glow_hides_burn_badge(self):
+        # 16:49:55 합성 직후 빛이 배지를 가려 그을린 원반을 재료로 골랐다. 빛이 사라진 뒤의 판독을 써야 한다
+        it, _, report = self._read_after_fuse(lambda t: "burn" if t < 0.3 or t > 3 else None, 3)
+        self.assertEqual((it.kw, it.unsure), ("burn", False))
+        report.assert_not_called()
+
+    def test_new_gift_glow_never_ends(self):
+        it, spent, report = self._read_after_fuse(lambda t: None, 999)
+        self.assertTrue(it.unsure)
+        self.assertLess(spent, fusion_ui.GLOW_START + fusion_ui.GLOW_WAIT + 1)
+        self.assertEqual(report.call_args.args[0], "FUS-103")
+        # 확인하지 못한 칸은 계획에도, 누르기 직전 검사에서도 재료가 되지 않는다
+        plan = fusion.Plan("burn", [fusion.Gift(0, 3, None)], "")
+        with patch.object(fusion_ui, "_goto") as goto:
+            self.assertIsNone(fusion_ui.run_plan(self.s, plan, [it], []))
+            goto.assert_not_called()
+        bag = [fusion_ui.Item(-1, 1017 + 144 * i, 440, 1, None, self.frame, unsure=i == 0) for i in range(4)]
+        used = []
+        with patch.object(fusion_ui, "is_open", return_value=True), patch.object(fusion_ui, "select_keyword"), \
+                patch.object(shop, "run", shop.RunShop()), patch.object(theme, "run", theme.RunState()), \
+                patch.object(fusion_ui, "read_inventory", return_value=(bag, [])), patch.object(
+                fusion_ui, "run_plan", side_effect=lambda s, plan, *a: used.extend(g.slot for g in plan.parts)):
+            shop.fuse_all(self.s, last_floor=True)
+        self.assertEqual(sorted(used), [1, 2, 3])
+
+    def test_new_junk_without_glow_is_fodder_quickly(self):
+        it, spent, _ = self._read_after_fuse(lambda t: None, 0)
+        self.assertEqual((it.kw, it.unsure), (None, False))
+        self.assertLess(spent, 1.5)
+
+    def test_glow_edge(self):
+        it = fusion_ui.Item(-1, 1017, 440, 3, None, self.frame)
+        for value, expected in ((50, False), (70, True), (114, True)):
+            self.frame[382:390, 987:1062] = value
+            self.assertEqual(fusion_ui._glowing(self.frame, it, 1.0), expected)
+
     def test_flicker_keeps_deadline(self):
         guard = runner.watchdog.Watchdog(0)
         for now in range(0, 90, 5):                     # 지도와 미인식을 오가도 지도 단계 시간은 이어진다
