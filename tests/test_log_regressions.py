@@ -265,7 +265,7 @@ class LogRegression(unittest.TestCase):
 
     def test_similar_name_with_wrong_tier_is_not_shard(self):
         shard = (fusion.SHARD, "burn", 4)
-        for text, tier, price, expected in (("불꽃의편련", 2, 198, ("", None, 2)), ("불꽃의편련", 2, 379, shard),
+        for text, tier, price, expected in (("불꽃의편련", 2, 198, ("", None, 2)), ("불꽃의편린", 2, 198, ("", None, 2)), ("불꽃의편련", 2, 379, shard),
                                             ("불꽃의편련", 2, None, (fusion.SHARD, "burn", 2)), ("불꽃의편련", 4, 379, shard)):
             with patch("bot.digits.read", return_value=price), patch.object(shop.gifticon, "tier", return_value=tier), patch.object(shop, "_sold", return_value=False), \
                     patch.object(shop.gifticon, "keyword", return_value=None), \
@@ -329,6 +329,15 @@ class LogRegression(unittest.TestCase):
         goods = [[], [gift("울화통", 2, 199, "burn"), gift("솥", 2, 208, "burn"), gift("재료", 2, 198)], []]
         self.assertEqual(self._visit(4, 1083, goods, (3, 3)), (["재료", "울화통", "솥"], 1, 373))
         self.assertEqual(self._visit(4, 755, [[], [gift("재료", 3, 250)], []], (3, 2)), (["재료"], 1, 400))
+
+    def test_victory_button_is_read_again(self):
+        # 3·4판 마지막 승리 화면: '승리'는 읽혔지만 '확인' 버튼이 빠져 5~7초 늦었다
+        def read(frame, box=None, **kw):
+            return [ocr.Line("전투 승리", 1600, 200, 10, 10)] if box is None else [ocr.Line("확인", 1690, 860, 10, 10)]
+        with patch.object(ocr, "read", side_effect=read):
+            lines = situation.read_lines(self.s, self.frame)
+        self.assertEqual(situation.safe_button(lines)[0], "확인")
+        self.assertEqual(situation.infer(self.s, self.frame, lines), State.POPUP_CONFIRM)
 
     def test_victory_screen_with_one_word_hidden(self):
         ok = ("확인", 1690, 840)

@@ -213,7 +213,7 @@ def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) ->
                     n2 = " ".join(l.text for l in ocr.read(frame, box, upscale=2.5)).strip()
                     canon = fusion.canonical_burn_name(n2)
                     raw_name = n2 if canon else max((n1, n2), key=len)
-            if canon in fusion.BURN_IV and t != 4 and price is not None and "".join(raw_name.split()) != "".join(canon.split()):
+            if canon in fusion.BURN_IV and price is not None and price < IV_PRICE:
                 log.info("상점: '%s'를 %s(으)로 읽었지만 가격이 %d이라 다른 기프트로 봄", raw_name, canon, price)
                 canon, raw_name = None, ""      # 비슷한 이름이 남으면 나중에 그 기프트를 가진 것으로 셀 수 있음
             burn_name = canon
