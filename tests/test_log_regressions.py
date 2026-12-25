@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+import cv2
 import numpy as np
 
 from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation
@@ -436,9 +437,74 @@ class LogRegression(unittest.TestCase):
             shop.upgrade_burn(self.s)
         report.assert_called_once()
         self.assertEqual(report.call_args.args[0], "UPG-101")
-        self.assertEqual(report.call_args.args[2:], (501, 1, {"어두움": 1}))
+        self.assertEqual(report.call_args.args[2:], (501, "어두움 1"))
         self.assertTrue(report.call_args.kwargs["photo"])
         self.assertIn("close", [c.args[1] for c in at.call_args_list])
+
+    def _gift_cell(self, slot, badge, picked):
+        """강화 창 칸 하나를 그린다: 배지 그림 + (선택됐으면) 배지에 겹치는 주황 테두리."""
+        x, y = slot
+        self.frame[y - 50:y + 50, x - 50:x + 50] = 40
+        shape = cv2.resize(shop.gifticon._kw_tpl(badge), None, fx=1.3, fy=1.3, interpolation=cv2.INTER_NEAREST)
+        h, w = shape.shape
+        self.frame[y + 30:y + 30 + h, x + 24:x + 24 + w][shape > 0] = 170
+        if picked:
+            line = np.int32([(x - 56, y - 54), (x + 54, y - 54), (x + 54, y + 38), (x + 36, y + 56), (x - 56, y + 56)])
+            cv2.polylines(self.frame, [line], True, (0, 160, 255), 5)
+
+    def test_upgrade_reads_picked_cell(self):
+        # 강화 창을 열면 첫 칸이 자동으로 선택되고, 테두리가 화상 배지를 가려 후보에서 빠졌다 (1판 4·5층은 이 때문으로 추정)
+        first, second = shop.UPG_SLOTS[:2]
+        with patch.object(shop.gifticon, "tier", side_effect=lambda f, cx, cy, sc: 4 if (cx, cy) in (first, second) else 0), \
+                patch.object(fusion_ui, "read_result_name", return_value="") as name:
+            for badge, expected in (("burn", [(*first, 4)]), ("vibration", [])):
+                self.frame[:] = 0
+                self._gift_cell(first, badge, True)
+                self.assertNotEqual(fusion_ui._keyword(self.frame, *first, 1.0), "burn")
+                self.assertEqual(shop._upgrade_candidates(self.s, self.frame), expected, badge)
+            name.assert_not_called()
+
+    def test_upgrade_unclear_picked_cell_needs_name(self):
+        slot = shop.UPG_SLOTS[0]
+        for score, name, alone, expected in ((0.80, "먼지에서 먼지로", True, True), (0.80, "불꽃의 편린+", True, True),
+                                             (0.80, "녹슨 커터 나이프", True, False), (0.80, "", True, False),
+                                             (0.80, "먼지에서 먼지로", False, False), (0.70, "먼지에서 먼지로", True, False),
+                                             (0.90, "", False, True)):
+            with patch.object(shop, "_picked_burn_score", return_value=score), \
+                    patch.object(fusion_ui, "read_result_name", return_value=name):
+                self.assertEqual(shop._picked_is_burn(self.s, self.frame, *slot, alone), expected, (score, name, alone))
+
+    def test_upgrade_does_not_retry_after_scroll(self):
+        # 못 한 기프트는 선택된 채 남는다. 목록이 조금 움직였다고 같은 기프트를 다시 누르면 안 된다
+        rng = np.random.default_rng(1)
+        x, y = shop.UPG_SLOTS[0]
+        art = rng.integers(0, 255, (124, 124, 3), np.uint8)
+        frames = []
+        for _ in range(40):
+            f = rng.integers(0, 60, self.frame.shape, np.uint8)
+            f[y - 62:y + 62, x - 62:x + 62] = art
+            frames.append(f)
+        self.s.grab.side_effect = frames
+        self.addCleanup(setattr, self.s.grab, "side_effect", None)
+        with patch.object(shop, "cost", return_value=291), patch.object(shop, "_text", return_value="강화"), \
+                patch.object(shop, "_at"), patch.object(controls, "hover"), patch.object(controls, "scroll") as scroll, \
+                patch.object(controls, "to_screen", return_value=(0, 0)), \
+                patch.object(shop, "_upgrade_candidates", return_value=[(x, y, 4)]), \
+                patch.object(fusion_ui, "read_result_name", return_value="불꽃의 편린"), \
+                patch.object(shop.codes, "report") as report, patch.object(shop, "_upgrade_pp", return_value=0) as pp:
+            shop.upgrade_burn(self.s)
+        self.assertEqual(pp.call_count, 1)
+        self.assertGreater(scroll.call_count, 1)
+        report.assert_not_called()
+
+    def test_upgrade_candidate_captures(self):
+        root = Path("debug/20261225_3판분석")
+        cases = {"upg_picked_1.png": [(1163, 385, 4)], "upg_picked_2.png": [(1163, 385, 3)],
+                 "upg_picked_3.png": [(1301, 385, 4)], "upg_picked_dim.png": [(1163, 385, 3)]}
+        if not all((root / name).exists() for name in cases):
+            self.skipTest("local captures not present")
+        for name, expected in cases.items():
+            self.assertEqual(shop._upgrade_candidates(self.s, imread_unicode(root / name)), expected, name)
 
     def test_upgrade_dialog_captures(self):
         root = Path("debug/20261225_3판분석")

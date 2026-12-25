@@ -467,6 +467,9 @@ UPG_NAME_BOX = (455, 262, 840, 405)       # 강화 창 왼쪽: 고른 기프트 
 UPG_DIM = 30                              # 아이콘이 이보다 어두우면 강화 못 하는 칸 (실측: 어두운 칸 8~23 / 보통 40~70)
 
 
+UPG_PICKED_EDGE = 110                     # 칸 위쪽 테두리 밝기. 실측: 선택되거나 커서가 올라간 칸 128~171 / 보통 13~81
+UPG_PICKED_BURN = 0.87                    # 테두리를 가린 화상 배지 점수. 실측: 화상 0.90~0.91 / 다른 배지 최대 0.84
+UPG_PICKED_MAYBE = 0.78                   # 그림이 밝은 화상 기프트는 0.80까지 내려감 → 이 구간은 왼쪽 이름까지 맞아야 화상
 UPG_PAY_BOX = (300, 725, 820, 800)        # 확인 창 '코스트 300을(를) 소모하여 강화를 …'
 UPG_PLUS_EDGE = (1335, 744, 1455, 754)    # 확인 창 '+' 버튼 위 테두리
 UPG_PP_EDGE = (1490, 744, 1605, 754)      # 확인 창 '++' 버튼 위 테두리
@@ -526,6 +529,57 @@ def _upg_cost(s: Screen) -> int | None:
     return digits.read(s.grab(), [v * s.scale for v in UPG_COST_BOX], s.scale)
 
 
+def _upg_picked(frame, x, y, sc) -> bool:
+    """주황 테두리(선택됨 또는 커서가 올라감)가 있는 칸인지 밝기로 판단."""
+    crop = crop_box(frame, [int(v * sc) for v in (x - 30, y - 58, x + 45, y - 50)])
+    return bool(crop.size) and float(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).mean(axis=1).max()) > UPG_PICKED_EDGE
+
+
+def _picked_burn_score(frame, x, y, sc) -> float:
+    """테두리가 지나가는 자리를 빼고 비교한 화상 배지 모양 점수 (0~1).
+
+    선택된 칸은 테두리가 배지에 겹쳐 fusion_ui._keyword 가 읽지 못한다."""
+    crop = crop_box(frame, [int(v * sc) for v in (x + 10, y + 15, x + 75, y + 75)])
+    tpl = gifticon._kw_tpl("burn")
+    if not crop.size or tpl is None:
+        return 0.0
+    border = np.zeros(crop.shape[:2], np.uint8)
+    line = [(int(a * sc), int(b * sc)) for a, b in ((44, -30), (44, 23), (26, 41), (-30, 41))]
+    cv2.polylines(border, [np.int32(line)], False, 255, max(1, round(9 * sc)))
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    gray[border > 0] = 0
+    shape, free = gifticon._shape(gray), border == 0
+    best = 0.0
+    for k in (1.2, 1.3, 1.4):
+        t = cv2.resize(tpl, None, fx=k * sc, fy=k * sc, interpolation=cv2.INTER_NEAREST)
+        h, w = t.shape
+        for top in range(int(5 * sc), min(int(20 * sc), shape.shape[0] - h + 1)):
+            for left in range(int(9 * sc), min(int(21 * sc), shape.shape[1] - w + 1)):
+                ok = free[top:top + h, left:left + w]
+                a, b = shape[top:top + h, left:left + w][ok].astype(float), t[ok].astype(float)
+                if a.size < 2:
+                    continue
+                a, b = a - a.mean(), b - b.mean()
+                norm = float(np.sqrt((a * a).sum() * (b * b).sum()))
+                if norm:
+                    best = max(best, float((a * b).sum()) / norm)
+    return best
+
+
+def _picked_is_burn(s: Screen, frame, x, y, alone: bool) -> bool:
+    """테두리가 있는 칸이 화상 기프트인지. 배지 모양이 애매하면 왼쪽 이름이 화상 기프트일 때만 인정한다.
+
+    테두리가 둘 이상이면(선택된 칸 + 커서) 왼쪽 이름이 어느 칸 것인지 알 수 없어 이름을 쓰지 않는다."""
+    from bot import fusion_ui
+    score = _picked_burn_score(frame, x, y, s.scale)
+    if score >= UPG_PICKED_BURN:
+        return True
+    if score < UPG_PICKED_MAYBE or not alone:
+        return False
+    name = fusion_ui.read_result_name(s, frame, UPG_NAME_BOX).strip().rstrip("+")
+    return "".join(name.split()) in {"".join(n.split()) for n in fusion.BURN_GIFTS}
+
+
 def _upgrade_candidates(s: Screen, frame, skipped: Counter | None = None) -> list[tuple[int, int, int]]:
     """강화 창 목록(등급 순 정렬)에서 강화할 화상 기프트 [(칸 x, 칸 y, 등급)] — 4등급 → 3등급.
     아이콘은 합성 창과 같은 크기(상점의 약 1.32배)라 그 배율로 등급·배지를 읽음. 어두운 칸(강화 불가)은 뺌.
@@ -534,12 +588,14 @@ def _upgrade_candidates(s: Screen, frame, skipped: Counter | None = None) -> lis
     from bot import fusion_ui
     sc = s.scale
     out = []
+    picked = [p for p in UPG_SLOTS if _upg_picked(frame, *p, sc)]
     for x, y in UPG_SLOTS:
         cx, cy = int(x * sc), int(y * sc)
         t = gifticon.tier(frame, cx, cy, fusion_ui.ICON_SCALE * sc)
         if t not in UPGRADE_TIERS:
             continue
-        if fusion_ui._keyword(frame, x, y, sc) != "burn":
+        if (fusion_ui._keyword(frame, x, y, sc) != "burn"
+                and not ((x, y) in picked and _picked_is_burn(s, frame, x, y, len(picked) == 1))):
             skipped["화상 아님"] += 1
             continue
         h = int(35 * sc)
@@ -585,13 +641,15 @@ def upgrade_burn(s: Screen) -> None:
     from bot import fusion_ui, theme
     pages = 0
     attempted = set()
-    found, skipped = False, Counter()
+    tried = []                             # 앞 화면에서 이미 눌러 본 기프트. 목록이 거의 안 움직여도 다시 누르지 않게
+    found, skipped = False, []             # skipped: 화면별 집계 (같은 칸이 여러 화면에 보일 수 있어 더하지 않음)
     while True:
         frame = s.grab()
         seen = Counter()
-        cands = [c for c in _upgrade_candidates(s, frame, seen) if c[:2] not in attempted]
+        cands = [c for c in _upgrade_candidates(s, frame, seen) if c[:2] not in attempted
+                 and not any(_same_upg(icon, frame, int(c[0] * s.scale), int(c[1] * s.scale), s.scale) for icon in tried)]
         if not cands:
-            skipped += seen
+            skipped.append(dict(seen))
             if pages >= 4:
                 break
             box = [v * s.scale for v in (946, 310, 1670, 745)]
@@ -602,6 +660,7 @@ def upgrade_burn(s: Screen) -> None:
             if not before_list.size or np.mean(cv2.absdiff(before_list, after_list)) < 1:
                 break
             pages += 1
+            tried += [_upg_icon(frame, int(x * s.scale), int(y * s.scale), s.scale) for x, y in attempted]
             attempted.clear()
             continue
         found = True
@@ -634,8 +693,9 @@ def upgrade_burn(s: Screen) -> None:
         log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, budget, budget - spent)
         budget -= spent
     if not found:
-        codes.report("UPG-101", "코스트 %s, 목록 %d화면, 3·4등급에서 뺀 칸 %s", budget, pages + 1,
-                     dict(skipped) or "없음", photo=True)
+        codes.report("UPG-101", "코스트 %s, 3·4등급에서 뺀 칸(화면별) %s", budget,
+                     " / ".join(", ".join(f"{k} {v}" for k, v in page.items()) or "없음" for page in skipped),
+                     photo=True)
         time.sleep(0.3)                    # 창을 닫기 전에 '당시' 사진이 찍힐 시간
     _at(s, "close", 0.6)
     # 첫 닫기가 강화 확인 팝업만 취소한 경우, 강화 창이 남았는지 확인한다.
