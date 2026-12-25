@@ -196,12 +196,16 @@ class Audit(unittest.TestCase):
 
     def test_upgrade_skips_failed_candidate(self):
         self.mock(shop, "_upgrade_candidates", return_value=[(1025, 385, 4), (1163, 385, 3)])
-        self.mock(shop, "_upg_cost", side_effect=[300, None, None, 300, 150])
+        self.mock(shop, "cost", return_value=300)
+        # 첫 후보: ++ 를 고를 수 없음 → 취소, 둘째 후보: 150 쓰고 성공
+        self.mock(shop, "_upg_dialog", side_effect=[(True, False, 100)] * 2 + [(True, True, 150)])
+        self.mock(shop, "_upg_cost", return_value=150)
         self.mock(shop, "_text", return_value="강화취소")
         self.mock(fusion_ui, "read_result_name", side_effect=["가상++", "다른+"])
         at = self.mock(shop, "_at")
         shop.upgrade_burn(self.s)
         self.assertIn(call(self.s, "upg_cancel", 0.5), at.call_args_list)
+        self.assertEqual(sum(c.args[1] == "upg_ok" for c in at.call_args_list), 1)
         self.assertEqual(theme.run.owned, {"가상", "다른"})
         self.assertEqual(len(shop.run.upgraded), 1)
         self.scroll.assert_called_once()

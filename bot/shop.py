@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -465,6 +466,59 @@ UPG_NAME_BOX = (455, 262, 840, 405)       # 강화 창 왼쪽: 고른 기프트 
 UPG_DIM = 30                              # 아이콘이 이보다 어두우면 강화 못 하는 칸 (실측: 어두운 칸 8~23 / 보통 40~70)
 
 
+UPG_PAY_BOX = (300, 725, 820, 800)        # 확인 창 '코스트 300을(를) 소모하여 강화를 …'
+UPG_PLUS_EDGE = (1335, 744, 1455, 754)    # 확인 창 '+' 버튼 위 테두리
+UPG_PP_EDGE = (1490, 744, 1605, 754)      # 확인 창 '++' 버튼 위 테두리
+UPG_NOTICE_BOX = (1480, 50, 1920, 190)    # 오른쪽 위 '강화에 필요한 코스트가 부족합니다' 안내
+
+
+def _upg_dialog(s: Screen) -> tuple[bool, bool, int | None]:
+    """강화 확인 창의 (열렸는지, ++가 골라졌는지, 소모할 코스트).
+
+    코스트가 모자라면 '++'를 눌러도 '+'가 골라진 채 안내만 뜬다 (2026-12-25 15:06: 291로 300짜리를 눌러 +만 됨).
+    고른 버튼은 위 테두리가 밝다. 실측: ++ 고름 = + 29 / ++ 52~60, + 고름 = + 61 / ++ 40."""
+    frame, sc = s.grab(), s.scale
+    text = ocr.squash(" ".join(l.text for l in ocr.read(frame, [v * sc for v in UPG_PAY_BOX])))
+    if "소모하여" not in text:
+        return False, False, None
+
+    def edge(box) -> float:
+        crop = crop_box(frame, [int(v * sc) for v in box])
+        return float(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).mean(axis=1).max()) if crop.size else 0.0
+    plus, pp = edge(UPG_PLUS_EDGE), edge(UPG_PP_EDGE)
+    notice = ocr.squash(" ".join(l.text for l in ocr.read(frame, [v * sc for v in UPG_NOTICE_BOX])))
+    pay = re.search(r"(\d{2,4})을", text)
+    chosen = pp > plus + 10 and plus < 45 and "필요한코스트" not in notice and "부족" not in notice
+    return True, chosen, int(pay.group(1)) if pay else None
+
+
+def _upgrade_pp(s: Screen, budget: int) -> int | None:
+    """고른 기프트를 ++ 강화하고 쓴 코스트를 돌려준다. 0 = 강화하지 않음, None = 눌렀지만 결과를 확인하지 못함."""
+    _at(s, "upg_go", 0.6)
+    _at(s, "upg_pp", 0.3)
+    opened = chosen = False
+    pay = None
+    for attempt in range(2):
+        if attempt:
+            time.sleep(0.3)
+        opened, chosen, pay = _upg_dialog(s)
+        if chosen and pay:
+            break
+    if not (chosen and pay and pay <= budget):
+        log.info("강화: ++ 를 고를 수 없음 (코스트 %d, 창 %s, 표시 비용 %s) → 강화하지 않음",
+                 budget, "열림" if opened else "안 열림", pay)
+        if opened:                         # 창이 안 열렸을 때 이 자리는 강화 창의 '닫기'라서 누르면 안 됨
+            _at(s, "upg_cancel", 0.5)
+        return 0
+    _at(s, "upg_ok", 0.9)
+    for attempt in range(4):
+        if attempt:
+            time.sleep(0.4)
+        if _upg_cost(s) == budget - pay:
+            return pay
+    return None
+
+
 def _upg_cost(s: Screen) -> int | None:
     from bot import digits
     return digits.read(s.grab(), [v * s.scale for v in UPG_COST_BOX], s.scale)
@@ -512,6 +566,8 @@ def _same_upg(saved, frame, cx, cy, sc) -> bool:
 
 
 def upgrade_burn(s: Screen) -> None:
+    # 강화할 수 있는 기프트를 고르면 코스트 칸이 '404 ▸ 304'로 바뀌어 잘못 읽힌다 → 열기 전에 읽고 쓴 만큼 뺀다
+    budget = cost(s)
     _at(s, "upgrade", 0.8)
     title = _text(s, (650, 100, 1270, 210))
     if "강화" not in title and _upg_cost(s) is None:
@@ -539,11 +595,9 @@ def upgrade_burn(s: Screen) -> None:
         x, y, t = cands[0]
         attempted.add((x, y))
         snap = _upg_icon(frame, int(x * s.scale), int(y * s.scale), s.scale)
-        before = _upg_cost(s)
-        if before is None:
-            time.sleep(0.25)
-            before = _upg_cost(s)
-        if before is None or before < 50:
+        if budget is None:
+            budget = _upg_cost(s)
+        if budget is None or budget < 50:
             break
         controls.click_at(s.region, x, y, 90, 90, delay=0.5)
         raw_name = fusion_ui.read_result_name(s, s.grab(), UPG_NAME_BOX).strip().rstrip("+").strip()
@@ -554,27 +608,18 @@ def upgrade_burn(s: Screen) -> None:
         if name and any(fusion.has({name}, ing) for ing in protected):
             log.info("강화: %s 는 미완성 조합식 재료 → 강화 안 함", name)
             continue
-        log.info("강화: %d등급 %s 강화 시도 (코스트 %s)", t, name or "(이름 못 읽음)", before)
-        _at(s, "upg_go", 0.6)
-        _at(s, "upg_pp", 0.3)
-        _at(s, "upg_ok", 0.9)
-        after = _upg_cost(s)
-        if after is None:
-            time.sleep(0.25)
-            after = _upg_cost(s)
-        verified = before is not None and after is not None
-        modal = "" if verified else _text(s, (560, 420, 1360, 620))
-        if (verified and after >= before) or any(word in modal for word in ("강화", "취소")):
-            log.info("강화: %d등급 화상 기프트 ++ 못 함 (코스트 부족 또는 이미 강화됨) → 다음 후보", t)
-            _at(s, "upg_cancel", 0.5)
+        log.info("강화: %d등급 %s 강화 시도 (코스트 %s)", t, name or "(이름 못 읽음)", budget)
+        spent = _upgrade_pp(s, budget)
+        if spent == 0:
             continue
-        if not verified:
+        if spent is None:
             codes.report("UPG-202", "%s", name or t)
             if config.DEBUG:
                 diagnostics.evidence("unverified", s.grab(), category="upgrade")
             break
         run.upgraded.append(snap)
-        log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, before, after)
+        log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, budget, budget - spent)
+        budget -= spent
     _at(s, "close", 0.6)
     # 첫 닫기가 강화 확인 팝업만 취소한 경우, 강화 창이 남았는지 확인한다.
     if "강화" in _text(s, (650, 100, 1270, 210)):
@@ -817,6 +862,7 @@ def upgrade_hole(s: Screen, floor: int | None, *, reserve=None,
         return
     if reserve is None:
         reserve = 100 if floor is not None and floor >= 4 else 0
+    budget = cost(s)
     _at(s, "upgrade", 0.8)
     title = _text(s, (650, 100, 1270, 210))
     if "강화" not in title and _upg_cost(s) is None:
@@ -827,8 +873,9 @@ def upgrade_hole(s: Screen, floor: int | None, *, reserve=None,
         attempted: set[tuple[int, int]] = set()
         for page in range(3):
             frame = s.grab()
-            before = _upg_cost(s)
-            if before is None or before < reserve + 50:
+            if budget is None:
+                budget = _upg_cost(s)
+            if budget is None or budget < reserve + 50:
                 break
             progressed = False
             for x, y in UPG_SLOTS:
@@ -853,19 +900,15 @@ def upgrade_hole(s: Screen, floor: int | None, *, reserve=None,
                     theme.run.owned.add(name)
                 if not (name and any(fusion.has({name}, p) for p in targets)):
                     continue
-                b_cost = _upg_cost(s)
-                if b_cost is None or b_cost < reserve + 50:
+                log.info("구멍런 강화: %s ++ 시도 (코스트 %s)", name, budget)
+                spent = _upgrade_pp(s, budget)
+                if spent is None:
+                    codes.report("UPG-202", "%s", name)
                     return
-                log.info("구멍런 강화: %s ++ 시도 (코스트 %s)", name, b_cost)
-                _at(s, "upg_go", 0.6)
-                _at(s, "upg_pp", 0.3)
-                _at(s, "upg_ok", 0.8)
-                a_cost = _upg_cost(s)
-                if b_cost is not None and a_cost is not None and a_cost < b_cost:
+                if spent:
                     run.upgraded.append(snap)
+                    budget -= spent
                     progressed = True
-                else:
-                    _at(s, "upg_cancel", 0.5)
                 break
             if progressed:
                 continue

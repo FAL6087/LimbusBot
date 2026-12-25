@@ -318,6 +318,156 @@ class LogRegression(unittest.TestCase):
             with patch.object(ocr, "read", return_value=[ocr.Line(title, 0, 0, 50, 30)]):
                 self.assertEqual(handlers.team_ok(self.s, self.frame), expected)
 
+    def test_team_row_clicked_by_name(self):
+        # 2026-12-25 13:28: 첫 칸이 y=470인데 고정 간격으로 y=500을 눌러 둘째 칸이 선택됨
+        def line(text, y):
+            return ocr.Line(text, 140, y - 10, 110, 20)
+        rows = [line("「화상찐동#1", 470), line("거울 던전", 521), line("타격·질투·화상·출", 792)]
+        for listed, y in ((rows, 470), ([line("화상·진동 #12", 470), line("화상·진동 #1", 521)], 521),
+                          ([line("화상·진동 #2", 470)], 500)):
+            self.click.reset_mock()
+            with patch.object(ocr, "read", return_value=listed), patch.object(handlers, "team_ok", return_value=True), \
+                    patch.object(controls, "hover"), patch.object(controls, "scroll"), \
+                    patch.object(controls, "to_screen", return_value=(0, 0)):
+                self.s.find.return_value = None
+                self.assertTrue(handlers.select_team(self.s))
+            self.assertEqual(self.click.call_args.args[2], y)
+
+    def test_resume_popup(self):
+        popup = [("던전진행도", 960, 352), ("탐사재개", 960, 598), ("탐사중단", 960, 668), ("취소", 960, 739),
+                 ("시지프의거울", 1010, 204), ("평행중첩모드OFF", 1580, 517)]
+        self.assertEqual(situation.infer(self.s, self.frame, popup), State.POPUP_CONFIRM)
+        self.assertEqual(situation.safe_button(popup), ("탐사재개", 960, 598))
+        # 재개를 정확히 못 읽으면 중단은 절대 누르지 않고 취소로 빠져나온다
+        unread = [p for p in popup if p[0] != "탐사재개"]
+        self.assertEqual(situation.safe_button(unread)[0], "취소")
+        # 지도 위 진행도 창(진행 현황/포기/계속)은 대상이 아니다
+        self.assertIsNone(situation.resume_button(
+            [("던전진행도", 960, 352), ("진행현황", 960, 420), ("탐사포기", 860, 690), ("계속", 960, 690)]))
+
+    def test_resume_popup_captures(self):
+        paths = sorted(Path("debug/sessions").glob("20261225_132629_*/screens/*generic_취소.png"))
+        team = sorted(Path("debug/sessions").glob("20261225_132827_*/screens/*_error.png"))
+        if not paths or not team:
+            self.skipTest("local captures not present")
+        for p in paths:
+            lines = situation.read_lines(self.s, imread_unicode(p))
+            self.assertEqual(situation.safe_button(lines)[0], "탐사재개", p.name)
+            self.assertEqual(situation.infer(self.s, self.frame, lines), State.POPUP_CONFIRM)
+        self.assertAlmostEqual(handlers._team_row(self.s, imread_unicode(team[0]))[1], 470, delta=5)
+
+    def _upgrade(self, *, pp, pay, notice="", after=None, budget=291, opened=True):
+        """확인 창을 그려 넣고 _upgrade_pp 를 실제로 돌린다. (결과, 누른 버튼들)"""
+        self.frame[:] = 20
+        for box, lit in ((shop.UPG_PLUS_EDGE, not pp), (shop.UPG_PP_EDGE, pp)):
+            x1, y1, x2, _ = box
+            self.frame[y1 + 3:y1 + 5, x1:x2] = 90 if lit else 30
+
+        def read(frame, box, **kw):
+            text = {shop.UPG_PAY_BOX[0]: f"코스트 {pay}을(를) 소모하여 강화를" if opened else "피해를 입힘",
+                    shop.UPG_NOTICE_BOX[0]: notice}.get(box[0], "")
+            return [ocr.Line(text, 0, 0, 50, 30)] if text else []
+        with patch.object(ocr, "read", side_effect=read), patch.object(shop, "_at") as at, \
+                patch.object(shop, "_upg_cost", return_value=after):
+            return shop._upgrade_pp(self.s, budget), [c.args[1] for c in at.call_args_list]
+
+    def test_upgrade_never_confirms_plus_when_pp_unaffordable(self):
+        # 2026-12-25 15:06:25: 코스트 291, ++ 비용 300 → +만 강화되고 '++ (291 → 19)'로 기록됨
+        short = "강화 불가 강화에 필요한 코스트가 부족합니다."
+        cancel = ["upg_go", "upg_pp", "upg_cancel"]
+        self.assertEqual(self._upgrade(pp=False, pay=100, notice=short), (0, cancel))
+        self.assertEqual(self._upgrade(pp=False, pay=100), (0, cancel))          # 안내를 놓쳐도
+        self.assertEqual(self._upgrade(pp=True, pay=300), (0, cancel))           # 표시 비용이 보유보다 큼
+        self.assertEqual(self._upgrade(pp=True, pay=""), (0, cancel))            # 비용을 못 읽음
+        # 확인 창이 안 열렸으면 같은 자리의 '닫기'를 누르지 않는다
+        self.assertEqual(self._upgrade(pp=False, pay=0, opened=False), (0, ["upg_go", "upg_pp"]))
+
+    def test_upgrade_burn_plus_only_dialog(self):
+        # 같은 상황을 upgrade_burn 전체로 재현: '확인'을 누르지 않고 강화한 것으로 기록하지도 않는다
+        self.frame[744:790, 1335:1455] = 61
+        self.frame[744:790, 1490:1605] = 40
+        shop.run.upgraded.clear()
+        self.addCleanup(shop.run.upgraded.clear)
+
+        def read(frame, box=None, **kw):
+            return [ocr.Line("코스트 100을(를) 소모하여 강화를", 0, 0, 50, 30)] if box and box[1] > 700 else []
+        with patch.object(shop, "cost", return_value=291), patch.object(shop, "_upg_cost", side_effect=[291, 19, 19, 19]), \
+                patch.object(shop, "_text", return_value="강화"), patch.object(ocr, "read", side_effect=read), \
+                patch.object(shop, "_at") as at, patch.object(controls, "hover"), patch.object(controls, "scroll"), \
+                patch.object(controls, "to_screen", return_value=(0, 0)), \
+                patch.object(shop, "_upgrade_candidates", return_value=[(1301, 385, 4)]), \
+                patch.object(fusion_ui, "read_result_name", return_value="불꽃의 편린"):
+            shop.upgrade_burn(self.s)
+        self.assertNotIn("upg_ok", [c.args[1] for c in at.call_args_list])
+        self.assertEqual(shop.run.upgraded, [])
+
+    def test_upgrade_success_requires_exact_cost(self):
+        confirm = ["upg_go", "upg_pp", "upg_ok"]
+        self.assertEqual(self._upgrade(pp=True, pay=300, budget=404, after=104), (300, confirm))
+        for after in (19, 304, None):
+            self.assertEqual(self._upgrade(pp=True, pay=300, budget=404, after=after), (None, confirm))
+
+    def test_upgrade_burn_records_only_verified(self):
+        for result, recorded, reported in ((300, 1, False), (0, 0, False), (None, 0, True)):
+            shop.run.upgraded.clear()
+            self.addCleanup(shop.run.upgraded.clear)
+            with patch.object(shop, "cost", return_value=404), patch.object(shop, "_text", return_value="강화"), \
+                    patch.object(shop, "_at"), patch.object(controls, "hover"), patch.object(controls, "scroll"), \
+                    patch.object(controls, "to_screen", return_value=(0, 0)), \
+                    patch.object(shop, "_upgrade_candidates", return_value=[(1163, 385, 4)]), \
+                    patch.object(fusion_ui, "read_result_name", return_value="불꽃의 편린"), \
+                    patch.object(shop.codes, "report") as report, patch.object(shop.diagnostics, "evidence"), \
+                    patch.object(shop, "_upgrade_pp", return_value=result) as pp:
+                shop.upgrade_burn(self.s)
+            pp.assert_called_once_with(self.s, 404)
+            self.assertEqual(len(shop.run.upgraded), recorded)
+            self.assertEqual(report.called, reported)
+
+    def test_upgrade_dialog_captures(self):
+        root = Path("debug/20261225_3판분석")
+        cases = {"upg_143608_228813.png": (True, True, 300), "upg_143607_909376.png": (True, False, 100),
+                 "upg_150626_212316.png": (True, False, 100), "upg_150626_527394.png": (True, False, 100),
+                 "upg_150627_802624.png": (False, False, None)}
+        if not all((root / name).exists() for name in cases):
+            self.skipTest("local captures not present")
+        for name, expected in cases.items():
+            self.s.grab.return_value = imread_unicode(root / name)
+            self.assertEqual(shop._upg_dialog(self.s), expected, name)
+
+    def test_clear_slots_until_really_empty(self):
+        # 2026-12-25 14:04:04 / 14:36:00: 클릭 하나가 빠지자 남은 재료가 오른쪽 칸으로 옮겨 갔고,
+        # 재료가 한 개면 '예상 결과'가 비어 있어 다 비운 것으로 알고 다음 합성을 망쳤다.
+        top, left, right = fusion_ui.SLOTS
+        for dropped in (None, 0, 1, 2):
+            held, clicks = ["I", "I", "II"], []
+
+            def grab():
+                frame = np.zeros((1080, 1920, 3), np.uint8)
+                for (x, y), _ in zip((right, left, top), held):
+                    frame[y - 35:y, x - 35:x + 35] = 200
+                return frame
+
+            def click(region, x, y, *a, **kw):
+                clicks.append((x, y))
+                k = (right, left, top).index((x, y))
+                if len(clicks) - 1 != dropped and k < len(held):
+                    held.pop(k)
+            self.s.grab.side_effect = grab
+            with patch.object(controls, "click_at", side_effect=click), \
+                    patch.object(fusion_ui, "expected_tier", side_effect=lambda s: 2 if len(held) == 3 else 0):
+                fusion_ui.clear_slots(self.s)
+            self.assertEqual(held, [], f"dropped={dropped}")
+        self.s.grab.side_effect = None
+
+    def test_slot_captures(self):
+        root = Path("debug/20261225_3판분석")
+        cases = {"fuse_full_1.jpg": 3, "fuse_full_2.jpg": 3, "fuse_left_1.jpg": 1, "fuse_empty.png": 0}
+        if not all((root / name).exists() for name in cases):
+            self.skipTest("local captures not present")
+        for name, count in cases.items():
+            self.s.grab.return_value = imread_unicode(root / name)
+            self.assertEqual(len(fusion_ui.filled_slots(self.s)), count, name)
+
     def test_unknown_bench_grade_ignored(self):
         with patch.object(handlers, "read_check_grades", return_value=[2]+[0]*11), \
                 patch.object(handlers, "_bench_portraits", return_value=[2]):
