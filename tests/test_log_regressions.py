@@ -96,6 +96,31 @@ class LogRegression(unittest.TestCase):
             click.assert_called_once()
             self.assertEqual([round(v) for v in click.call_args.args[1:3]], [1056, 361])
 
+    def _scan_dark_map(self, graphs, states=State.UNKNOWN, train=(300, 500, 1.0)):
+        """층 글자가 안 읽히는 지도에서 경로 계산. (누른 횟수, 쓴 계산 횟수)"""
+        nav = navigator.Navigator()
+        self.addCleanup(mapgraph.reset_plan)
+        with patch.object(navigator, "wait_still", return_value=self.frame), patch.object(navigator, "zoom_out"), \
+                patch.object(navigator, "detect_state", return_value=states), \
+                patch.object(situation, "infer", return_value=None), \
+                patch.object(navigator, "find_train", return_value=train and (train, 1.0, (0, 0))), \
+                patch.object(mapgraph, "find_train_in", return_value=None), \
+                patch.object(mapgraph, "analyze", side_effect=graphs), \
+                patch.object(nav, "_save"), patch.object(nav, "_click", return_value=True) as click:
+            nav._scan(self.s, 2)
+        return click.call_count, nav.scans
+
+    def test_dark_map_needs_same_route_twice(self):
+        def graph(y, kind="event"):
+            return mapgraph.MapGraph([mapgraph.Node(200, 500, "train"), mapgraph.Node(390, y, kind)],
+                                     [[0], [1]], [1], 1)
+        self.assertEqual(self._scan_dark_map([graph(500, "unknown"), graph(502)]), (1, 1))
+        # 화면이 바뀌는 중이라 경로가 매번 다르면 누르지 않는다
+        self.assertEqual(self._scan_dark_map([graph(y) for y in (500, 620, 380, 500, 620, 380)]), (0, 0))
+        # 다른 화면이거나 열차가 없으면 계산하지 않고, 계산 횟수도 쓰지 않는다
+        self.assertEqual(self._scan_dark_map([], states=State.EVENT), (0, 0))
+        self.assertEqual(self._scan_dark_map([], train=None), (0, 0))
+
     def test_reopen_fusion_only_from_shop(self):
         self.s.wait_for.side_effect = [False, True]
         self.s.find.side_effect = lambda name, *a, **kw: True if name=="shop/shop_title" else None
