@@ -90,6 +90,20 @@ class DiagnosticsTest(unittest.TestCase):
                 for key in ("before", "at", "after"):
                     self.assertTrue(bundle.read(row["incident"] + "/" + key + ".jpg"))
 
+    def test_photo_notice_keeps_frames(self):
+        from unittest.mock import Mock
+        from bot import codes
+        root = logging.getLogger()
+        self.addCleanup(root.setLevel, root.level)
+        root.setLevel(logging.INFO)
+        diagnostics.start("normal")
+        session = diagnostics._current
+        session.watch = Mock()
+        codes.report("UPG-101", "코스트 501", photo=True)
+        codes.report("MAP-101")
+        self.assertEqual([c.args[1]["code"] for c in session.watch.request.call_args_list], ["UPG-101"])
+        self.assertEqual(session.counts["WARNING"], 0)
+
     def test_incident_expiry_and_missing(self):
         from bot.frame_watch import FrameWatch
         from unittest.mock import Mock

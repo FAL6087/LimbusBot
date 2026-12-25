@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 
 from bot.imgio import crop_box
@@ -505,8 +506,9 @@ def _upgrade_pp(s: Screen, budget: int) -> int | None:
         if chosen and pay:
             break
     if not (chosen and pay and pay <= budget):
-        log.info("강화: ++ 를 고를 수 없음 (코스트 %d, 창 %s, 표시 비용 %s) → 강화하지 않음",
-                 budget, "열림" if opened else "안 열림", pay)
+        codes.report("UPG-102", "코스트 %d, 확인 창 %s, 표시 비용 %s",
+                     budget, "열림" if opened else "안 열림", pay, photo=True)
+        time.sleep(0.3)                    # 취소하기 전에 '당시' 사진이 찍힐 시간
         if opened:                         # 창이 안 열렸을 때 이 자리는 강화 창의 '닫기'라서 누르면 안 됨
             _at(s, "upg_cancel", 0.5)
         return 0
@@ -524,22 +526,29 @@ def _upg_cost(s: Screen) -> int | None:
     return digits.read(s.grab(), [v * s.scale for v in UPG_COST_BOX], s.scale)
 
 
-def _upgrade_candidates(s: Screen, frame) -> list[tuple[int, int, int]]:
+def _upgrade_candidates(s: Screen, frame, skipped: Counter | None = None) -> list[tuple[int, int, int]]:
     """강화 창 목록(등급 순 정렬)에서 강화할 화상 기프트 [(칸 x, 칸 y, 등급)] — 4등급 → 3등급.
-    아이콘은 합성 창과 같은 크기(상점의 약 1.32배)라 그 배율로 등급·배지를 읽음. 어두운 칸(강화 불가)은 뺌."""
+    아이콘은 합성 창과 같은 크기(상점의 약 1.32배)라 그 배율로 등급·배지를 읽음. 어두운 칸(강화 불가)은 뺌.
+    skipped를 주면 3·4등급인데 뺀 칸을 이유별로 센다."""
+    skipped = Counter() if skipped is None else skipped
     from bot import fusion_ui
     sc = s.scale
     out = []
     for x, y in UPG_SLOTS:
         cx, cy = int(x * sc), int(y * sc)
         t = gifticon.tier(frame, cx, cy, fusion_ui.ICON_SCALE * sc)
-        if t not in UPGRADE_TIERS or fusion_ui._keyword(frame, x, y, sc) != "burn":
+        if t not in UPGRADE_TIERS:
+            continue
+        if fusion_ui._keyword(frame, x, y, sc) != "burn":
+            skipped["화상 아님"] += 1
             continue
         h = int(35 * sc)
         patch = crop_box(frame, (cx - h, cy - h, cx + h, cy + h))
         if not patch.size or float(cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY).mean()) < UPG_DIM:
+            skipped["어두움"] += 1
             continue
         if any(_same_upg(u, frame, cx, cy, sc) for u in run.upgraded):
+            skipped["이미 강화"] += 1
             continue
         out.append((x, y, t))
     out.sort(key=lambda v: UPGRADE_TIERS.index(v[2]))
@@ -576,10 +585,13 @@ def upgrade_burn(s: Screen) -> None:
     from bot import fusion_ui, theme
     pages = 0
     attempted = set()
+    found, skipped = False, Counter()
     while True:
         frame = s.grab()
-        cands = [c for c in _upgrade_candidates(s, frame) if c[:2] not in attempted]
+        seen = Counter()
+        cands = [c for c in _upgrade_candidates(s, frame, seen) if c[:2] not in attempted]
         if not cands:
+            skipped += seen
             if pages >= 4:
                 break
             box = [v * s.scale for v in (946, 310, 1670, 745)]
@@ -592,6 +604,7 @@ def upgrade_burn(s: Screen) -> None:
             pages += 1
             attempted.clear()
             continue
+        found = True
         x, y, t = cands[0]
         attempted.add((x, y))
         snap = _upg_icon(frame, int(x * s.scale), int(y * s.scale), s.scale)
@@ -620,6 +633,10 @@ def upgrade_burn(s: Screen) -> None:
         run.upgraded.append(snap)
         log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, budget, budget - spent)
         budget -= spent
+    if not found:
+        codes.report("UPG-101", "코스트 %s, 목록 %d화면, 3·4등급에서 뺀 칸 %s", budget, pages + 1,
+                     dict(skipped) or "없음", photo=True)
+        time.sleep(0.3)                    # 창을 닫기 전에 '당시' 사진이 찍힐 시간
     _at(s, "close", 0.6)
     # 첫 닫기가 강화 확인 팝업만 취소한 경우, 강화 창이 남았는지 확인한다.
     if "강화" in _text(s, (650, 100, 1270, 210)):

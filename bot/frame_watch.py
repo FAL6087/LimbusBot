@@ -6,6 +6,7 @@ from collections import deque
 import ctypes
 import ctypes.wintypes as wt
 import json
+import logging
 import shutil
 import threading
 import time
@@ -122,6 +123,7 @@ class FrameWatch(threading.Thread):
             self._save(row, "after", frame, now-when)
             self.saved.append(self.session.folder / row["incident"])
             self.session.record("incident_saved", incident=row["incident"], frames=row["frames"])
+            logging.getLogger("watch").info("사진 저장: %s ← %s", row["incident"], row.get("code") or row.get("kind"))
             while len(self.saved) > 60:
                 old = self.saved.popleft()
                 if old.parent == self.session.folder / "incidents" and old.name.isdigit():

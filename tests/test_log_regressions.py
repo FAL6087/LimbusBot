@@ -423,6 +423,23 @@ class LogRegression(unittest.TestCase):
             self.assertEqual(len(shop.run.upgraded), recorded)
             self.assertEqual(report.called, reported)
 
+    def test_upgrade_without_candidates_is_reported(self):
+        # 2026-12-25 1판 4·5층, 2판 4층: 후보가 없으면 기록도 사진도 없이 창을 닫았다
+        dim = self.frame.copy()
+        with patch.object(shop, "cost", return_value=501), patch.object(shop, "_text", return_value="강화"), \
+                patch.object(shop, "_at") as at, patch.object(controls, "hover"), patch.object(controls, "scroll"), \
+                patch.object(controls, "to_screen", return_value=(0, 0)), \
+                patch.object(shop.gifticon, "tier", side_effect=lambda f, cx, cy, sc: 4 if (cx, cy) == shop.UPG_SLOTS[0] else 0), \
+                patch.object(fusion_ui, "_keyword", return_value="burn"), \
+                patch.object(shop.codes, "report") as report:
+            self.s.grab.return_value = dim
+            shop.upgrade_burn(self.s)
+        report.assert_called_once()
+        self.assertEqual(report.call_args.args[0], "UPG-101")
+        self.assertEqual(report.call_args.args[2:], (501, 1, {"어두움": 1}))
+        self.assertTrue(report.call_args.kwargs["photo"])
+        self.assertIn("close", [c.args[1] for c in at.call_args_list])
+
     def test_upgrade_dialog_captures(self):
         root = Path("debug/20261225_3판분석")
         cases = {"upg_143608_228813.png": (True, True, 300), "upg_143607_909376.png": (True, False, 100),
