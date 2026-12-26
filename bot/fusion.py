@@ -212,6 +212,13 @@ def plan_direct(junk: list[Gift], tier: int, why: str, allow_four: bool = False)
     return Plan("burn", _pick(junk, best[1]), why) if best else None
 
 
+def only_completable_recipe(owned_names: set[str]) -> str:
+    """재료를 다 가졌고 아직 만들지 않은 화상 조합식이 하나뿐이면 그 결과 이름, 아니면 ""."""
+    ready = [result for result, parts in BURN_RECIPES.items()
+             if not has(owned_names, result) and all(has(owned_names, p) for p in parts)]
+    return ready[0] if len(ready) == 1 else ""
+
+
 def active_recipe_ingredients(owned_names: set[str]) -> set[str]:
     """아직 만들지 않은 화상 조합식의 재료 이름 집합 (강화 보호 대상)."""
     return {

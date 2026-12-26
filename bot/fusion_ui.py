@@ -655,8 +655,10 @@ def read_result_name(s: Screen, frame, box=RESULT_NAME_BOX) -> str:
     return best
 
 
-def _do_fuse(s: Screen) -> str:
-    """합성 → 확인 → 결과 이름 읽기 → 확인. 결과 이름 반환."""
+def _do_fuse(s: Screen, *, recipe: bool = False) -> str:
+    """합성 → 확인 → 결과 이름 읽기 → 확인. 결과 이름 반환.
+
+    recipe: 조합식은 결과가 정해져 있어, 이름이 비어 있으면 가진 재료로 알아낸다."""
     global _cur_view, _fused_at
     _cur_view = None
     _at(s, "fuse", 0.5)
@@ -666,6 +668,11 @@ def _do_fuse(s: Screen) -> str:
     frame = s.grab()
     raw = read_result_name(s, frame)
     name = fusion.canonical_burn_name(raw) or fusion.canonical_hole_name(raw) or raw
+    if recipe and not name:
+        from bot import theme
+        name = fusion.only_completable_recipe(theme.run.owned)
+        if name:
+            log.info("합성: 결과 이름을 못 읽음 → 가진 재료로 '%s'(으)로 봄", name)
     if config.DEBUG:
         diagnostics.evidence("result", frame, category="fusion")
     if not _known_name(name):
@@ -719,4 +726,4 @@ def run_plan(s: Screen, plan: fusion.Plan, items: list[Item], recipes: list[Item
         clear_slots(s)
         return EXHAUSTED
     # 별빛(소원 빌기)은 사용하지 않음
-    return _do_fuse(s)
+    return _do_fuse(s, recipe=plan.kind == "recipe")

@@ -333,6 +333,40 @@ class LogRegression(unittest.TestCase):
         battle = events.Choice("싸운다", ["전투 시작"])
         self.assertEqual(events.decide([choices[0], battle])[0].title, self.LOCKED)
 
+    def test_repeated_question_is_answered_with_the_stop_button(self):
+        choices = [events.Choice("그렇다.", ["강화를 진행하는 버튼을 누른다."]),
+                   events.Choice("아니다.", ["강화를 멈추는 버튼을 누른다."])]
+        self.assertEqual(events.decide(choices)[0].title, "아니다.")
+
+    def test_unread_recipe_result_is_known_from_the_ingredients(self):
+        self.addCleanup(theme.run.owned.clear)
+        parts = set(fusion.BURN_RECIPES["진혼"])
+        self.assertEqual(fusion.only_completable_recipe(parts), "진혼")
+        self.assertEqual(fusion.only_completable_recipe(parts | {"진혼"}), "")
+        self.assertEqual(fusion.only_completable_recipe(parts | set(fusion.BURN_RECIPES["훔쳐온 불꽃"])), "")
+        theme.run.owned.clear()
+        theme.run.owned.update(parts)
+        screen = Mock(scale=1.0, exists=Mock(return_value=False), wait_for=Mock(return_value=True))
+        with patch.object(fusion_ui, "read_result_name", return_value=""), patch.object(fusion_ui, "_at"), \
+                patch.object(fusion_ui.diagnostics, "evidence"), patch.object(fusion_ui.codes, "report") as report:
+            self.assertEqual(fusion_ui._do_fuse(screen, recipe=True), "진혼")
+            report.assert_not_called()
+            self.assertEqual(fusion_ui._do_fuse(screen), "")       # 조합식이 아니면 추측하지 않는다
+
+    def test_single_digit_cost_next_to_the_coin(self):
+        from bot import digits
+        four = next(t for ch, t in digits._load() if ch == "4")
+        x1, y1, x2, y2 = shop.UPG_COST_BOX
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        glyph = cv2.resize(four, (20, 32)).clip(0, 255).astype(np.uint8)
+        frame[y1 + 11:y1 + 43, x1 + 50:x1 + 70] = glyph[:, :, None]
+        screen = Mock(scale=1.0, grab=Mock(return_value=frame))
+        with patch.object(ocr, "read", return_value=[]):
+            self.assertEqual(shop._upg_cost(screen), 4)
+            frame[y1 + 4:y1 + 50, x1 - 30:x1 + 22] = 220          # 왼쪽에 걸린 동전
+            self.assertIsNone(digits.read(frame, shop.UPG_COST_BOX, shapes_only=True))
+            self.assertEqual(shop._upg_cost(screen), 4)
+
     def test_choice_without_response_is_dropped(self):
         choices = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("지나간다"), events.Choice("덤빈다", ["전투"])]
         self.addCleanup(setattr, events, "_panel", events._Panel())
