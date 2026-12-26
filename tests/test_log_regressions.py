@@ -308,6 +308,11 @@ class LogRegression(unittest.TestCase):
                 self.assertEqual(theme.run.owned, {expected})
             self.assertEqual(report.called, warned)
 
+    def test_misread_flame_flower_name(self):
+        for text in ("-圈I꼬", "- 월I꼬", "불빛꽃"):
+            self.assertEqual(fusion.canonical_burn_name(text), "불빛꽃")
+        self.assertIsNone(fusion.canonical_burn_name("I꼬"))
+
     def test_price_cap_covers_misread_eight(self):
         def cap(tier, price):
             return shop.Item(0, "", None, tier, 0, 0, price).price_cap
