@@ -489,6 +489,30 @@ class LogRegression(unittest.TestCase):
             still.assert_called_once()
             self.assertEqual(click.call_args.args[1:], (1085, 428, 2))
 
+    def _follow_with(self, spots, on_map=True):
+        """멈춘 화면에서 다음 칸이 spots 순서로 보일 때 _follow가 누른 곳과 남긴 코드."""
+        nav = navigator.Navigator()
+        plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)
+        with patch.object(navigator, "wait_still", return_value=self.frame), \
+                patch.object(navigator, "still_on_map", **(dict(return_value=True) if on_map is True else dict(side_effect=on_map))), \
+                patch.object(mapgraph, "plan", plan), patch.object(navigator.codes, "report") as report, \
+                patch.object(nav, "_click", return_value=True) as click, \
+                patch.object(mapgraph, "predict_next", side_effect=spots):
+            nav._follow(self.s, self.frame)
+            kept = mapgraph.plan is plan
+        return [c.args[1:] for c in click.call_args_list], [c.args[0] for c in report.call_args_list], kept
+
+    def test_late_train_is_waited_for(self):
+        spot = (1085, 428, 2)
+        self.assertEqual(self._follow_with([None, None, None, spot, spot]), ([spot], [], True))
+        # 늦게 보인 자리가 움직이면 멈출 때까지 누르지 않는다
+        self.assertEqual(self._follow_with([None, None, (900, 428, 2), (960, 428, 2), spot, spot]), ([spot], [], True))
+        # 끝까지 안 보이면 전처럼 경고하고 다시 계산한다
+        clicks, codes_, kept = self._follow_with([None] * (2 + navigator.FOLLOW_RETRIES))
+        self.assertEqual((clicks, codes_, kept), ([], ["MAP-202"], False))
+        # 기다리는 사이 지도를 벗어나면 계획을 그대로 둔다
+        self.assertEqual(self._follow_with([None, None], on_map=[True, False]), ([], [], True))
+
     def test_failed_entry_keeps_step(self):
         plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)
         nav = navigator.Navigator()
