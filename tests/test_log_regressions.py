@@ -1118,7 +1118,7 @@ class LogRegression(unittest.TestCase):
                 (1, "근-및해쐇*厝", "잊혀진 자들"), (1, "느및해진자들", "잊혀진 자들"), (1, "주하지 못하는", "속하지 못하는"),
                 (1, "17지. 통방. 기술", "둥지, 공방, 기술"), (1, "센앙과 침식", "신앙과 침식"), (1, "못과 방치", "못과 망치"),
                 (1, "사랑할수없하", "사랑할 수 없는"), (1, "사라6十 ^ 어 “", "사랑할 수 없는"), (1, "Å}랑할 ^ 어느", "사랑할 수 없는"),
-                (2, "라6十 ^ 이 -", "사랑할 수 없는"), (2, "후치", "(이름 미확인)"), (2, "'•• |}Ⅲ腦티ll테'", "신앙과 침식"),
+                (2, "라6十 ^ 이 -", "사랑할 수 없는"), (2, "후치", "(이름 미확인 B)"), (2, "'•• |}Ⅲ腦티ll테'", "신앙과 침식"),
                 (2, "닐스치뇐", "헬스치킨"), (2, "훼뚦을것", "꿰뚫을 것"), (2, "十스라질것", "으스러질 것"),
                 (3, "가정에 볼리는", "감정에 홀리는 것"), (3, "절 앞에 게으른 거", "감정 앞에 게으른 것"),
                 (3, "남결에 굶주린", "감정에 굶주린 것"), (3, "오픈련", "오픈런"),
@@ -1129,6 +1129,9 @@ class LogRegression(unittest.TestCase):
             with self.subTest(read):
                 found = packs.lookup(ocr.squash(read), floor)
                 self.assertEqual(found and found.name, name)
+        for floor in range(1, 6):                                # 같은 이름이면 시간 요약에서 합쳐진다
+            names = [p.name for p in packs.PACKS if floor in p.floors]
+            self.assertEqual(len(names), len(set(names)))
         self.assertIsNone(packs.lookup("절자락준", 5))
         self.assertIsNone(packs.lookup("라래엮기", 4))             # 나오지 않는 층의 값은 쓰지 않는다
         self.assertIsNone(packs.lookup(ocr.squash("자색 어스름의 시련"), 4))
