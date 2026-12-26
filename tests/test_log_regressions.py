@@ -338,6 +338,12 @@ class LogRegression(unittest.TestCase):
                    events.Choice("아니다.", ["강화를 멈추는 버튼을 누른다."])]
         self.assertEqual(events.decide(choices)[0].title, "아니다.")
 
+    def test_unexplained_offer_is_declined(self):
+        offer, leave = events.Choice("제안을 수락한다."), events.Choice("만족하고 떠난다.")
+        self.assertIs(events.decide([offer, leave])[0], leave)
+        offer.hints.append("선택 시, 코스트 획득")            # 보상이 적혀 있으면 보상을 고른다
+        self.assertIs(events.decide([offer, leave])[0], offer)
+
     def test_unread_recipe_result_is_known_from_the_ingredients(self):
         self.addCleanup(theme.run.owned.clear)
         parts = set(fusion.BURN_RECIPES["진혼"])

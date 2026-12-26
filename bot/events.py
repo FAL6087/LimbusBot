@@ -216,6 +216,8 @@ def score(c: Choice, rules: profiles.EventRules, others: list[Choice] = ()) -> t
         return 200, "판정 보상"
     if damage:
         return 10, "피해만"
+    if title == "만족하고떠난다":
+        return 110, "더 걸지 않고 떠남"     # 다른 쪽은 '매우 낮음' 판정이었고 보낸 수감자 체력이 0이 됨 (2026-12-26 17:56)
     return 100, "아무 일 없음/불명"
 
 
