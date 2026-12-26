@@ -1,6 +1,6 @@
 # 진단 기록 안내
 
-빌드 2026.12.26-r28 · MirrorHelper / LimbusMacro
+빌드 2026.12.26-r29 · MirrorHelper / LimbusMacro
 
 ## 무엇부터 볼까
 
