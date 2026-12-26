@@ -264,7 +264,8 @@ def _buy(s: Screen, it: Item, frame) -> bool:
     if owned_name:
         theme.run.owned.add(owned_name)
     run.bought.append(Bought(owned_name, it.kw or "", it.tier, icon))
-    log.info("상점: %s 구매 (%s %d등급, 코스트 %s → %s)", owned_name, KO.get(it.kw, "?"), it.tier, before, after)
+    log.info("상점: %s 구매 (%s %d등급, 진열 가격 %s, 코스트 %s → %s)", owned_name, KO.get(it.kw, "?"), it.tier,
+             "못 읽음" if it.price is None else it.price, before, after)
     return True
 
 

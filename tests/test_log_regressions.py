@@ -308,6 +308,15 @@ class LogRegression(unittest.TestCase):
                 self.assertEqual(theme.run.owned, {expected})
             self.assertEqual(report.called, warned)
 
+    def test_unknown_fusion_result_keeps_a_photo(self):
+        for raw, expected in (("죽복이있딭", [("FUS-104", True)]), ("불및꽃", [])):
+            screen = Mock(scale=1.0, exists=Mock(return_value=False), wait_for=Mock(return_value=True))
+            with patch.object(fusion_ui, "read_result_name", return_value=raw), patch.object(fusion_ui, "_at"), \
+                    patch.object(fusion_ui.diagnostics, "evidence"), patch.object(fusion_ui.codes, "report") as report:
+                name = fusion_ui._do_fuse(screen)
+            self.assertEqual(name, "불빛꽃" if not expected else raw)
+            self.assertEqual([(c.args[0], c.kwargs.get("photo")) for c in report.call_args_list], expected)
+
     def test_misread_flame_flower_name(self):
         for text in ("-圈I꼬", "- 월I꼬", "불및꽃", "물및꽃", "불빛꽃"):
             self.assertEqual(fusion.canonical_burn_name(text), "불빛꽃")

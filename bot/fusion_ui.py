@@ -668,6 +668,8 @@ def _do_fuse(s: Screen) -> str:
     name = fusion.canonical_burn_name(raw) or fusion.canonical_hole_name(raw) or raw
     if config.DEBUG:
         diagnostics.evidence("result", frame, category="fusion")
+    if not _known_name(name):
+        codes.report("FUS-104", "%s", raw or "빈 글자", photo=True)
     _fused_at = time.time()
     _at(s, "result_ok", 0.20)
     end = time.time() + 1.2
