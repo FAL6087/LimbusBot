@@ -6,6 +6,7 @@
      전투(설명에 '전투' / 알려진 전투 문구 / 실패 시 전투 위험) → 절대 안 고름
      ① 화상 → 진동 기프트를 주는 선택지 (설명에 키워드 + 기프트 획득) → 최우선
      ② 고정 선택 (룰렛 그만, 기묘한 기계 코스트, 저주 기프트 거절)
+     '○○ 보유 시 선택 가능'인데 그 기프트가 없으면 → 다른 선택지가 없을 때만
      ③ 확정 보상(피해 없음) > 확정 보상(피해 있음) > 판정 보상 > 아무 일 없음 > 피해만
 4) 고른 문구를 다시 찾아서 클릭. 읽은 내용과 고른 것은 debug/events.log 에 남김 (나중에 규칙 보강용)
 """
@@ -28,6 +29,8 @@ PANEL = (1030, 235, 1770, 790)          # 선택지 글자 읽을 영역 (x1, y1
 PANEL_HOVER = (1400, 510, 600, 400)     # 스크롤할 때 커서 둘 곳
 CHOICE_GAP = 60                         # 줄 사이가 이보다 벌어지면 다른 선택지
 CHOICE_CLICK = (620, 110)               # 선택지 상자 클릭 범위
+NO_RESPONSE_CLICKS = 2                  # 같은 선택지를 이만큼 눌러도 선택지 화면이 그대로면 고를 수 없는 것으로 봄
+SAME_PANEL_WITHIN = 60.0                # 마지막으로 누른 뒤 이 시간(초) 안에 같은 선택지들이 보이면 같은 화면
 
 
 @dataclass
@@ -41,6 +44,17 @@ class Choice:
     @property
     def all_text(self) -> str:
         return " ".join([self.title] + self.hints)
+
+
+@dataclass
+class _Panel:
+    """마지막으로 누른 선택지 화면. 눌러도 반응 없는 선택지를 다시 고르지 않기 위해 기억한다."""
+    titles: list[str] = field(default_factory=list)
+    clicks: list[str] = field(default_factory=list)
+    at: float = 0.0
+
+
+_panel = _Panel()
 
 
 def _match(text: str, rules: list[list[str]]) -> bool:
@@ -60,6 +74,42 @@ def _same_title(a: str, b: str) -> bool:
     if ("않" in a) != ("않" in b):
         return False
     return _similarity(a, b) >= 0.78
+
+
+def _locked(c: Choice) -> bool:
+    """'○○ 보유 시 선택 가능'인데 가진 기프트 중에 ○○이 없는 선택지."""
+    from bot import theme
+    text = ocr.squash(" ".join([c.title, *c.hints, c.bright]))
+    if not re.search(r"보유.{0,2}선택가능", text):
+        return False
+    # 조건 글자가 한두 개 틀리게 읽혀도 가진 기프트를 알아본다.
+    for name in map(ocr.squash, theme.run.owned):
+        if len(name) >= 2 and any(_similarity(name, text[i:i + len(name)]) >= 0.7
+                                  for i in range(max(1, len(text) - len(name) + 1))):
+            return False
+    return True
+
+
+def _same_panel(choices: list[Choice], now: float) -> bool:
+    titles = [c.title for c in choices]
+    return (len(titles) == len(_panel.titles) and now - _panel.at <= SAME_PANEL_WITHIN
+            and all(_same_title(a, b) for a, b in zip(titles, _panel.titles)))
+
+
+def _unresponsive(choices: list[Choice]) -> list[Choice]:
+    """이 화면에서 이미 여러 번 눌렀는데도 화면이 그대로인 선택지."""
+    if not _same_panel(choices, time.monotonic()):
+        return []
+    return [c for c, old in zip(choices, _panel.titles) if _panel.clicks.count(old) >= NO_RESPONSE_CLICKS]
+
+
+def _remember(choices: list[Choice], chosen: Choice) -> None:
+    global _panel
+    now = time.monotonic()
+    if not _same_panel(choices, now):
+        _panel = _Panel([c.title for c in choices])
+    _panel.clicks.append(_panel.titles[choices.index(chosen)])
+    _panel.at = now
 
 
 def _group(lines: list[ocr.Line], scale: float = 1.0) -> list[Choice]:
@@ -133,6 +183,8 @@ def score(c: Choice, rules: profiles.EventRules, others: list[Choice] = ()) -> t
         return 900, "저주 기프트 거절"
     if _match(t, rules.cursed):
         return -1000, "저주 기프트"
+    if _locked(c):
+        return 5, "조건 기프트 없음"
     damage = any(k in sq for k in ("피해", "감소", "잃", "소멸", "소모", "차감"))
     rates = re.findall(r"(?<!\d)(\d{1,3})\s*%", hint)
     check = any(k in sq for k in ("판정", "확률", "성공", "실패"))
@@ -164,10 +216,12 @@ def score(c: Choice, rules: profiles.EventRules, others: list[Choice] = ()) -> t
     return 100, "아무 일 없음/불명"
 
 
-def decide(choices: list[Choice]) -> tuple[Choice | None, list[tuple[int, str, Choice]]]:
+def decide(choices: list[Choice], skip: list[Choice] = ()) -> tuple[Choice | None, list[tuple[int, str, Choice]]]:
     rules = profiles.current().events
     scored = [(*score(c, rules, choices), c) for c in choices]
     ok = [x for x in scored if x[0] > -1000]
+    # 눌러도 반응이 없던 선택지는 빼되, 남는 것이 없으면 다시 눌러 본다 (전투 선택지로 넘어가지는 않는다).
+    ok = [x for x in ok if not any(x[2] is c for c in skip)] or ok
     if not ok:
         return None, scored
     best = max(ok, key=lambda x: x[0])     # 같은 점수면 위쪽(먼저 읽은) 선택지
@@ -194,7 +248,10 @@ def _log(choices_scored, chosen: Choice | None) -> None:
 def choose(s: Screen) -> bool:
     """선택지 화면에서 규칙대로 하나 골라 클릭. 성공하면 True."""
     choices = read_choices(s)
-    chosen, scored = decide(choices)
+    dead = _unresponsive(choices)
+    if dead:
+        codes.report("EVT-206", "%s", ", ".join(c.title for c in dead))
+    chosen, scored = decide(choices, dead)
     _log(scored, chosen)
     for sc, why, c in scored:
         log.info("  선택지 %5d %-14s | %s | %s", sc, why, c.title, " / ".join(c.hints))
@@ -227,6 +284,7 @@ def choose(s: Screen) -> bool:
         cx = s.region["left"] + 1395 * sc_
         cy = s.region["top"] + c.y + 15 * sc_
         controls.click(int(cx), int(cy), delay=0.5, w=CHOICE_CLICK[0] * sc_ * 0.8, h=60 * sc_)
+        _remember(choices, chosen)
 
     best_score, best_page = 0.0, None
     for page in range(4):

@@ -308,6 +308,42 @@ class LogRegression(unittest.TestCase):
                 self.assertEqual(theme.run.owned, {expected})
             self.assertEqual(report.called, warned)
 
+    # 2026-12-26 14:16 4층: 가진 기프트가 있어야 하는 선택지를 4분 동안 눌러 WCH-901로 멈춤
+    LOCKED = "트라우마 방지장을 가진 수감자에게 억압 작업을 지시한다"
+    OPEN = "억압 작업을 수감자에게 지시한다"
+
+    def test_choice_needing_a_gift_is_avoided(self):
+        self.addCleanup(theme.run.owned.clear)
+        choices = [events.Choice(self.LOCKED, ["트라우마 방지장 보유 시 선택 가능", "선택 시, E.G.O 기프트 획득"]),
+                   events.Choice(self.OPEN, ["판정 성공 시, 코스트 획득", "판정 실패 시, 체력 감소"])]
+        theme.run.owned.clear()
+        theme.run.owned.add("편광")
+        self.assertEqual(events.decide(choices)[0].title, self.OPEN)
+        theme.run.owned.add("트라우마 방지잠")          # 가진 이름이 조금 틀리게 기록돼도 가진 것으로 본다
+        self.assertEqual(events.decide(choices)[0].title, self.LOCKED)
+        theme.run.owned.clear()
+        battle = events.Choice("싸운다", ["전투 시작"])
+        self.assertEqual(events.decide([choices[0], battle])[0].title, self.LOCKED)
+
+    def test_choice_without_response_is_dropped(self):
+        choices = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("지나간다"), events.Choice("덤빈다", ["전투"])]
+        self.addCleanup(setattr, events, "_panel", events._Panel())
+        events._panel = events._Panel()
+        now = 100.0
+        with patch.object(events.time, "monotonic", side_effect=lambda: now):
+            picked = []
+            for _ in range(5):
+                chosen = events.decide(choices, events._unresponsive(choices))[0]
+                events._remember(choices, chosen)
+                picked.append(chosen.title)
+                now += 8
+            # 두 번씩 눌러도 그대로면 다음 것으로 넘어가고, 다 안 되면 처음부터. 전투는 끝까지 고르지 않는다.
+            self.assertEqual(picked, ["문을 연다", "문을 연다", "지나간다", "지나간다", "문을 연다"])
+            other = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("돌아간다")]
+            self.assertEqual(events._unresponsive(other), [])
+            now += events.SAME_PANEL_WITHIN + 1
+            self.assertEqual(events._unresponsive(choices), [])
+
     def test_unknown_fusion_result_keeps_a_photo(self):
         for raw, expected in (("죽복이있딭", [("FUS-104", True)]), ("불및꽃", [])):
             screen = Mock(scale=1.0, exists=Mock(return_value=False), wait_for=Mock(return_value=True))
