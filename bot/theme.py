@@ -38,6 +38,7 @@ PACK_GRAB_SIZE = (130, 90)   # 팩을 잡는 범위 (중상단 근처에서 랜�
 PACK_TITLE_Y = (630, 735)    # 팩 이름 글자가 있는 높이 범위
 PACK_GRAB_Y = 430            # 드래그 시작: 팩 중상단
 PACK_DRAG_DY = 380           # 아래로 끌 거리
+PACK_SAME_X = 100            # 이름 줄의 가로 위치 차이가 이보다 작으면 같은 팩
 FLOOR_BOX = (805, 150, 872, 203)  # 'N층' 글자 위치 (x1, y1, x2, y2)
 FLOOR_TITLE_BOX = (780, 140, 1140, 212)   # 'N층 테마팩 선택' 제목 전체 (OCR용)
 MAP_FLOOR_BOX = (55, 125, 300, 190)       # 지도 왼쪽 위 'N층 탐사 중' (OCR용)
@@ -279,20 +280,36 @@ def current_difficulty(s: Screen, frame) -> str | None:
 
 
 # ---------------- 테마팩 선택 화면 ----------------
-def leftmost_pack_x(s: Screen, frame) -> float | None:
-    """팩 이름 줄을 글자로 읽어 가장 왼쪽 팩의 가로 위치(1920 기준). 종류는 상관없음."""
+def _is_avoided(sq: str, avoid: list[str]) -> bool:
+    """피할 팩 이름인지. '자색 어스름의 시련'처럼 색만 다른 팩(비율 0.82)은 걸리지 않게 0.85 이상만 인정."""
+    from bot import ocr
+    return any(w in sq or difflib.SequenceMatcher(None, w, sq).ratio() >= 0.85 for w in map(ocr.squash, avoid))
+
+
+def leftmost_pack_x(s: Screen, frame, avoid: list[str] = ()) -> tuple[float | None, bool]:
+    """팩 이름 줄을 글자로 읽어 (고를 팩의 가로 위치(1920 기준), 피할 팩인지).
+    피할 팩이 아닌 것 중 가장 왼쪽, 피할 팩만 보이면 그중 가장 왼쪽."""
     from bot import ocr
     lines = [ln for ln in ocr.read(frame, [v * s.scale for v in PACK_OCR_BAND])
              if sum('가' <= ch <= '힣' for ch in ln.text) >= 2]   # 한글 2자 이상 = 팩 이름 (잡음 줄 제외)
     if not lines:
-        return None
-    ln = min(lines, key=lambda l: l.cx)
-    log.info("테마팩: 팩 이름 %s → 가장 왼쪽 '%s'", [l.text for l in sorted(lines, key=lambda l: l.cx)], ln.text)
-    return ln.cx / s.scale
+        return None, False
+    packs: list[list] = []                       # 두 줄로 나뉜 이름은 가로 위치가 같으므로 한 팩으로 묶음
+    for ln in sorted(lines, key=lambda l: l.cx):
+        if packs and ln.cx - packs[-1][0].cx < PACK_SAME_X * s.scale:
+            packs[-1].append(ln)
+        else:
+            packs.append([ln])
+    names = [" ".join(l.text for l in sorted(p, key=lambda l: l.cy)) for p in packs]
+    avoided = [_is_avoided(ocr.squash(n), avoid) for n in names]
+    i = avoided.index(False) if False in avoided else 0
+    log.info("테마팩: 팩 이름 %s → %s '%s'", names,
+             "피할 팩을 뺀 가장 왼쪽" if any(avoided[:i]) else "가장 왼쪽", names[i])
+    return packs[i][0].cx / s.scale, avoided[i]
 
 
 def on_theme_pack(s: Screen) -> None:
-    """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 가장 왼쪽."""
+    """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 피할 팩(avoid_packs)을 뺀 가장 왼쪽."""
     profile = profiles.current()
     if profile.strategy == "double_hole" and run.floor is not None and run.floor > profile.max_floor:
         raise codes.fail("THM-901")
@@ -348,13 +365,18 @@ def on_theme_pack(s: Screen) -> None:
 
     # 3) 지정 팩이 없거나 관측도 실패했으면 가장 왼쪽 팩
     if bx is None:
-        bx = leftmost_pack_x(s, frame)
-        for _ in range(4):
-            if bx is not None:
+        avoid = profile.avoid_packs.get(floor, [])
+        bx, avoided = leftmost_pack_x(s, frame, avoid)
+        for i in range(4):
+            if bx is not None and not (avoided and i < 2):   # 피할 팩만 읽혔으면 다른 이름을 놓쳤는지 두 번 더 확인
                 break
             time.sleep(0.6)
             frame = s.grab()
-            bx = leftmost_pack_x(s, frame)
+            again, again_avoided = leftmost_pack_x(s, frame, avoid)
+            if again is not None:
+                bx, avoided = again, again_avoided
+        if avoided:
+            log.info("테마팩: %d층 다른 팩이 없어 피할 팩을 고름", floor)
     if bx is None:
         if not (current_difficulty(s, frame) or ocr_floor(frame, FLOOR_TITLE_BOX, s.scale, quiet=True)):
             return

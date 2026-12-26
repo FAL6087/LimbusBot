@@ -1079,6 +1079,34 @@ class LogRegression(unittest.TestCase):
         with patch.object(ocr, "read", return_value=[ocr.Line("기입장", 1650, 800, 50, 25)]):
             self.assertEqual(situation.infer(self.s, self.frame, lines), State.NODE_PANEL)
 
+    def test_avoid_slow_theme_packs(self):
+        def line(text, cx, y=680):
+            return ocr.Line(text, cx - 80, y, 160, 30)
+        slow4, slow5 = line("호박색 어스름의 시련", 400), line("심야 청소", 400)
+        other = line("증오와 절망", 800)
+        split = [line("호박색 어스름의", 400, 650), line("시련", 405, 690)]
+        for floor, reads, expected in (
+                (4, [[slow4, other]], 800), (5, [[slow5, other]], 800),
+                (4, [split + [other]], 800),                       # 이름이 두 줄로 나뉨
+                (4, [[line("호박색 어스름의 시현", 400), other]], 800),  # 한 글자 오독
+                (4, [[line("자색 어스름의 시련", 400), other]], 400),    # 색이 다른 팩은 그대로
+                (3, [[slow4, other]], 400),                        # 지정한 층에서만
+                (4, [[slow4], [slow4, other]], 800),               # 처음에 다른 이름을 놓침
+                (4, [[slow4]] * 3, 400),                           # 다른 팩이 없으면 그대로 고름
+                (4, [[slow4], [], [slow4]], 400)):
+            with self.subTest(floor=floor, reads=reads), \
+                    patch.object(theme, "run", theme.RunState()), \
+                    patch.object(theme, "_fresh_frame", return_value=self.frame), \
+                    patch.object(theme, "detect_floor", return_value=floor), \
+                    patch.object(theme, "current_difficulty", return_value="normal"), \
+                    patch.object(theme, "_theme_gone", return_value=True), \
+                    patch.object(ocr, "read", side_effect=reads) as read, \
+                    patch.object(controls, "drag") as drag:
+                theme.on_theme_pack(self.s)
+                self.assertEqual(drag.call_args.args[0], expected + self.region["left"])
+                self.assertEqual(read.call_count, len(reads))
+        self.assertFalse(profiles.HARD.avoid_packs)
+
     def test_unconnected_map_clicks(self):
         paths = sorted(Path("debug/sessions").glob("20261219_*/screens/*mapclick_before.png"))
         if not paths:
