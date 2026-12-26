@@ -61,7 +61,8 @@ _BURN_BY_NORM = {"".join(b.split()): b for b in BURN_GIFTS}
 
 
 # Windows OCR이 늘 같은 모양으로 틀리는 이름 (2026-12-26 획득 창과 합성 결과에서 확인)
-_OCR_ALIAS = {"-圈I꼬": "불빛꽃", "-월I꼬": "불빛꽃"}
+_OCR_ALIAS = {"-圈I꼬": "불빛꽃", "-월I꼬": "불빛꽃", "불및꽃": "불빛꽃", "물및꽃": "불빛꽃",
+              "하오로는지성": "타오르는 지성", "라오료는지성": "타오르는 지성"}
 
 
 def canonical_burn_name(name: str) -> str | None:

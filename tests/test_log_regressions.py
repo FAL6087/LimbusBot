@@ -309,7 +309,7 @@ class LogRegression(unittest.TestCase):
             self.assertEqual(report.called, warned)
 
     def test_misread_flame_flower_name(self):
-        for text in ("-圈I꼬", "- 월I꼬", "불빛꽃"):
+        for text in ("-圈I꼬", "- 월I꼬", "불및꽃", "물및꽃", "불빛꽃"):
             self.assertEqual(fusion.canonical_burn_name(text), "불빛꽃")
         self.assertIsNone(fusion.canonical_burn_name("I꼬"))
 
