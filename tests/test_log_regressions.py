@@ -542,14 +542,14 @@ class LogRegression(unittest.TestCase):
             still.assert_called_once()
             self.assertEqual(click.call_args.args[1:], (1085, 428, 2))
 
-    def _follow_with(self, spots, on_map=True):
+    def _follow_with(self, spots, on_map=True, reacts=None):
         """멈춘 화면에서 다음 칸이 spots 순서로 보일 때 _follow가 누른 곳과 남긴 코드."""
         nav = navigator.Navigator()
         plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)
         with patch.object(navigator, "wait_still", return_value=self.frame), \
                 patch.object(navigator, "still_on_map", **(dict(return_value=True) if on_map is True else dict(side_effect=on_map))), \
                 patch.object(mapgraph, "plan", plan), patch.object(navigator.codes, "report") as report, \
-                patch.object(nav, "_click", return_value=True) as click, \
+                patch.object(nav, "_click", side_effect=reacts or [True] * 3) as click, \
                 patch.object(mapgraph, "predict_next", side_effect=spots):
             nav._follow(self.s, self.frame)
             kept = mapgraph.plan is plan
@@ -565,6 +565,14 @@ class LogRegression(unittest.TestCase):
         self.assertEqual((clicks, codes_, kept), ([], ["MAP-202"], False))
         # 기다리는 사이 지도를 벗어나면 계획을 그대로 둔다
         self.assertEqual(self._follow_with([None, None], on_map=[True, False]), ([], [], True))
+
+    def test_map_that_moved_after_the_click_is_clicked_again(self):
+        old, new = (1089, 758, 2), (1089, 120, 2)
+        self.assertEqual(self._follow_with([old, old, new], reacts=[False, True]), ([old, new], [], True))
+        # 자리가 그대로거나 새 자리도 반응이 없으면 전처럼 다시 계산한다
+        self.assertEqual(self._follow_with([old, old, old], reacts=[False]), ([old], ["MAP-202"], False))
+        self.assertEqual(self._follow_with([old, old, new], reacts=[False, False]), ([old, new], ["MAP-202"], False))
+        self.assertEqual(self._follow_with([old, old], on_map=[False], reacts=[False]), ([old], [], True))
 
     def test_failed_entry_keeps_step(self):
         plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)

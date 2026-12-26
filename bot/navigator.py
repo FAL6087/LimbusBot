@@ -255,6 +255,16 @@ class Navigator:
             log.info("계획 %d/%d번째 칸 (%s)", p.step + 1, len(p.offsets), p.kinds[p.step])
             if self._click(s, *spot):
                 return
+            # 획득 창이 닫힌 직후처럼 지도가 천천히 움직이기 시작할 때 계산했으면, 멈춘 뒤의 자리는 다르다
+            # (2026-12-26 15:35 4층: 세로로 약 640 차이). 자리가 달라졌을 때만 새 자리를 한 번 더 누른다.
+            frame = wait_still(s, max_wait=1.5)
+            if not still_on_map(s, frame):
+                return
+            moved = mapgraph.predict_next(s, frame)
+            if moved and (abs(moved[0] - spot[0]) > 6 or abs(moved[1] - spot[1]) > 6):
+                log.info("지도가 움직여 칸 자리가 바뀜 → 다시 누름")
+                if self._click(s, *moved):
+                    return
             codes.report("MAP-202", "%d/%d번째 칸", p.step + 1, len(p.offsets))
         else:
             codes.report("MAP-202", "%d/%d번째 칸의 위치를 화면에서 정할 수 없음", p.step + 1, len(p.offsets))
