@@ -583,8 +583,10 @@ def _upg_dialog(s: Screen) -> tuple[bool, bool, int | None]:
     return True, chosen, int(pay.group(1)) if pay else None
 
 
-def _upgrade_pp(s: Screen, budget: int) -> int | None:
-    """고른 기프트를 ++ 강화하고 쓴 코스트를 돌려준다. 0 = 강화하지 않음, None = 눌렀지만 결과를 확인하지 못함."""
+def _upgrade_pp(s: Screen, budget: int, allow_plus: bool = False) -> int | None:
+    """고른 기프트를 ++ 강화하고 쓴 코스트를 돌려준다. 0 = 강화하지 않음, None = 눌렀지만 결과를 확인하지 못함.
+
+    allow_plus: ++ 비용이 모자라면 +라도 한다 (마지막 상점에서만. 남겨도 쓸 곳이 없다)."""
     _at(s, "upg_go", 0.6)
     _at(s, "upg_pp", 0.3)
     opened = chosen = False
@@ -595,13 +597,22 @@ def _upgrade_pp(s: Screen, budget: int) -> int | None:
         opened, chosen, pay = _upg_dialog(s)
         if chosen and pay:
             break
-    if not (chosen and pay and pay <= budget):
+    plus = False
+    if allow_plus and opened and not chosen and pay and pay <= budget:
+        # 클릭이 빠져 +가 골라진 것일 수 있다 → ++를 한 번 더 눌러 보고, 그래도 +이고 비용이 같을 때만 +로 한다
+        _at(s, "upg_pp", 0.5)
+        first = pay
+        opened, chosen, pay = _upg_dialog(s)
+        plus = opened and not chosen and pay == first
+    if not ((chosen or plus) and pay and pay <= budget):
         codes.report("UPG-102", "코스트 %d, 확인 창 %s, 표시 비용 %s",
                      budget, "열림" if opened else "안 열림", pay, photo=True)
         time.sleep(0.3)                    # 취소하기 전에 '당시' 사진이 찍힐 시간
         if opened:                         # 창이 안 열렸을 때 이 자리는 강화 창의 '닫기'라서 누르면 안 됨
             _at(s, "upg_cancel", 0.5)
         return 0
+    if plus:
+        log.info("강화: ++ 비용이 모자라 +로 강화 (비용 %d)", pay)
     _at(s, "upg_ok", 0.9)
     for attempt in range(4):
         if attempt:
@@ -724,7 +735,7 @@ def _same_upg(saved, frame, cx, cy, sc) -> bool:
     return float(cv2.matchTemplate(c, saved, cv2.TM_CCOEFF_NORMED).max()) >= 0.85
 
 
-def upgrade_burn(s: Screen) -> None:
+def upgrade_burn(s: Screen, last_floor: bool = False) -> None:
     # 강화할 수 있는 기프트를 고르면 코스트 칸이 '404 ▸ 304'로 바뀌어 잘못 읽힌다 → 열기 전에 읽고 쓴 만큼 뺀다
     budget = cost(s)
     _at(s, "upgrade", 0.8)
@@ -775,7 +786,7 @@ def upgrade_burn(s: Screen) -> None:
             log.info("강화: %s 는 미완성 조합식 재료 → 강화 안 함", name)
             continue
         log.info("강화: %d등급 %s 강화 시도 (코스트 %s)", t, name or "(이름 못 읽음)", budget)
-        spent = _upgrade_pp(s, budget)
+        spent = _upgrade_pp(s, budget, allow_plus=True) if last_floor else _upgrade_pp(s, budget)
         if spent == 0:
             continue
         if spent is None:
@@ -785,7 +796,7 @@ def upgrade_burn(s: Screen) -> None:
             break
         run.upgraded.append(snap)
         run.shard_done = run.shard_done or name == fusion.SHARD
-        log.info("강화: %d등급 화상 기프트 ++ (코스트 %s → %s)", t, budget, budget - spent)
+        log.info("강화: %d등급 화상 기프트 강화 완료 (코스트 %s → %s)", t, budget, budget - spent)
         budget -= spent
     if not found:
         codes.report("UPG-101", "코스트 %s, 3·4등급에서 뺀 칸(화면별) %s", budget,
@@ -915,7 +926,7 @@ def on_shop(s: Screen, leave: bool = True) -> None:
         if c is None or c < 50:
             log.info("상점: %d층 코스트 부족 또는 미인식 (%s) → 강화 생략", floor, c)
         else:
-            upgrade_burn(s)
+            upgrade_burn(s, last_floor=last)
     else:
         log.info("상점: %s층 → 강화는 %d층부터 (돈 보관)", floor if floor else "?", UPGRADE_FROM_FLOOR)
     if not leave:

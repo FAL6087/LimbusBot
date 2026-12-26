@@ -825,6 +825,23 @@ class LogRegression(unittest.TestCase):
         # 확인 창이 안 열렸으면 같은 자리의 '닫기'를 누르지 않는다
         self.assertEqual(self._upgrade(pp=False, pay=0, opened=False), (0, ["upg_go", "upg_pp"]))
 
+    def test_last_shop_settles_for_plus(self):
+        """2026-12-26 19:19 5층: 254가 남았는데 ++(300)를 못 해 그대로 나왔다. 마지막 상점에서만 +로 한다."""
+        go = ["upg_go", "upg_pp", "upg_pp"]
+        for dialogs, budget, expected in (
+                ([(True, False, 100)] * 3, 254, (100, go + ["upg_ok"])),
+                # 다시 눌러 ++가 골라졌으면 ++
+                ([(True, False, 100)] * 2 + [(True, True, 200)], 254, (200, go + ["upg_ok"])),
+                # 다시 읽은 비용이 다르거나 창이 닫혔으면 누르지 않는다
+                ([(True, False, 100)] * 2 + [(True, False, 180)], 254, (0, go + ["upg_cancel"])),
+                ([(True, False, 100)] * 2 + [(False, False, None)], 254, (0, go)),
+                # +도 모자라면 취소
+                ([(True, False, 100)] * 2, 90, (0, ["upg_go", "upg_pp", "upg_cancel"]))):
+            with patch.object(shop, "_upg_dialog", side_effect=dialogs), patch.object(shop, "_at") as at, \
+                    patch.object(shop, "_upg_cost", return_value=budget - expected[0]):
+                spent = shop._upgrade_pp(self.s, budget, allow_plus=True)
+            self.assertEqual((spent, [c.args[1] for c in at.call_args_list]), expected)
+
     def test_upgrade_burn_plus_only_dialog(self):
         # 같은 상황을 upgrade_burn 전체로 재현: '확인'을 누르지 않고 강화한 것으로 기록하지도 않는다
         self.frame[744:790, 1335:1455] = 61
