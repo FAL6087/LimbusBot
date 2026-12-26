@@ -29,15 +29,29 @@ def _load() -> list[tuple[str, np.ndarray]]:
     return _tpls
 
 
-def segment(crop: np.ndarray, th: int | None = None, scale: float = 1.0) -> list[np.ndarray]:
-    if not crop.size:
-        return []
+def _components(crop: np.ndarray, th: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """밝은 글자를 뗀 흑백 그림과 덩어리들의 (x, y, 폭, 높이, 넓이)."""
     g = crop.max(axis=2) if crop.ndim == 3 else crop
     if th is None:
         # 팝업이 떠서 화면이 어두워져도 읽히게: 가장 밝은 글자 밝기의 절반 정도를 기준으로 (최소 50)
         th = max(50, int(np.percentile(g, 99) * 0.55))
     b = (g > th).astype(np.uint8)
-    n, _, st, _ = cv2.connectedComponentsWithStats(b)
+    return b, cv2.connectedComponentsWithStats(b)[2]
+
+
+def left_icon_width(crop: np.ndarray, min_height: float) -> int:
+    """왼쪽 끝에 잘려 걸린 그림(동전)의 폭. 없으면 0."""
+    if not crop.size:
+        return 0
+    _, st = _components(crop)
+    return max((int(w) for x, _, w, h, _ in st[1:] if x == 0 and h > min_height), default=0)
+
+
+def segment(crop: np.ndarray, th: int | None = None, scale: float = 1.0) -> list[np.ndarray]:
+    if not crop.size:
+        return []
+    b, st = _components(crop, th)
+    n = len(st)
     H = crop.shape[0]
     # 숫자는 세로로 긴 모양 (폭/높이 0.4~0.65). 동전 그림(동그라미, 폭≈높이)은 뺌
     comps = sorted((st[i, 0], st[i, 1], st[i, 2], st[i, 3]) for i in range(1, n)

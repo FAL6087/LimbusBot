@@ -195,6 +195,8 @@ def score(c: Choice, rules: profiles.EventRules, others: list[Choice] = ()) -> t
         return 0, "기묘한 기계 도박"
     if _match(t, rules.rupture):
         return 1000, "키워드 예외"
+    if "강화를멈추는버튼" in ocr.squash(hint):
+        return 900, "강화 멈춤"            # 전투 도중 '도시를 사랑합니까?': 3번 누르면 끝난다고 화면에 나옴 (2026-12-26)
     if title == "물을주지않는다" and "물을준다" in ocr.squash(other_text):
         return 990, "놋쇠 황소 지정 선택"
     gift = "기프트" in sq or "GIFT" in sq
