@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 
-from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation
+from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation, watchdog
 from bot.screen import Screen
 from bot.states import State
 from bot.imgio import imread_unicode
@@ -340,13 +340,13 @@ class LogRegression(unittest.TestCase):
         now = 100.0
         with patch.object(events.time, "monotonic", side_effect=lambda: now):
             picked = []
-            for _ in range(5):
+            for _ in range(7):
                 chosen = events.decide(choices, events._unresponsive(choices))[0]
                 events._remember(choices, chosen)
                 picked.append(chosen.title)
                 now += 8
-            # 두 번씩 눌러도 그대로면 다음 것으로 넘어가고, 다 안 되면 처음부터. 전투는 끝까지 고르지 않는다.
-            self.assertEqual(picked, ["문을 연다", "문을 연다", "지나간다", "지나간다", "문을 연다"])
+            # 세 번씩 눌러도 그대로면 다음 것으로 넘어가고, 다 안 되면 처음부터. 전투는 끝까지 고르지 않는다.
+            self.assertEqual(picked, ["문을 연다"] * 3 + ["지나간다"] * 3 + ["문을 연다"])
             other = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("돌아간다")]
             self.assertEqual(events._unresponsive(other), [])
             now += events.SAME_PANEL_WITHIN + 1
@@ -592,6 +592,23 @@ class LogRegression(unittest.TestCase):
                     self.assertFalse(r._recover(r.watchdog.check(now)))
                 press.assert_not_called()
                 self.assertNotIn("ESC", r.watchdog.plan(2))
+
+    def test_menu_opened_by_recovery_is_closed(self):
+        def line(text, x, y):
+            return ocr.Line(text, x - 40, y - 10, 80, 20)
+        menu = [line("던전 진행도", 960, 320), line("진행 현황", 700, 400), line("포기", 760, 653), line("계속", 960, 653)]
+        for lines, clicks in ((menu, 1), (menu[:3], 0), ([line("억압 작업", 1200, 400)], 0)):
+            r = runner.Runner.__new__(runner.Runner)
+            r.reset_state()
+            r.screen, r._state = self.s, State.EVENT
+            self.click.reset_mock()
+            with patch.object(situation, "read_lines", return_value=[]), patch.object(controls, "press") as press, \
+                    patch.object(ocr, "read", return_value=lines), patch.object(runner.time, "sleep"):
+                self.assertTrue(r._recover(watchdog.Alarm("WCH-201", "이벤트", 215, 2)))
+                press.assert_called_once_with("esc")
+            self.assertEqual(self.click.call_count, clicks)
+            if clicks:
+                self.assertEqual(self.click.call_args.args[1:3], (960, 653))
 
     def test_saved_frames(self):
         folder = Path("debug/sessions")
