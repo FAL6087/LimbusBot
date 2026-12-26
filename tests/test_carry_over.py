@@ -132,7 +132,8 @@ class Recovery(unittest.TestCase):
         r.screen, r._state, r.watchdog = Mock(), State.EVENT, Mock(button_allowed=False, esc_allowed=True)
         r.watchdog.plan.return_value = "ESC"
         alarm = watchdog.Alarm("WCH-201", "이벤트", 150.0, 2)
-        with patch.object(controls, "press") as press:
+        with patch.object(controls, "press") as press, patch.object(runner.navigator, "close_dialog", return_value=False), \
+                patch.object(runner.time, "sleep"):
             r.screen.attach_mock(press, "press")
             self.assertTrue(r._recover(alarm))
         names = [c[0] for c in r.screen.mock_calls]
