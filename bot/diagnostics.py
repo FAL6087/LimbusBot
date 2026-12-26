@@ -29,7 +29,7 @@ import zipfile
 import config
 from bot import codes
 
-BUILD = "2026.12.26-r13"
+BUILD = "2026.12.26-r16"
 TRACES = ("trace.jsonl.2", "trace.jsonl.1", "trace.jsonl")      # 오래된 것부터
 SCHEMA = 2
 ISSUE_LEVELS = ("WARNING", "ERROR", "CRITICAL")

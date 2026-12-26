@@ -308,8 +308,61 @@ class LogRegression(unittest.TestCase):
                 self.assertEqual(theme.run.owned, {expected})
             self.assertEqual(report.called, warned)
 
+    def test_map_with_covered_floor_text_is_known_by_the_train(self):
+        self.enterContext(patch.object(theme, "ocr_floor", return_value=None))
+        self.enterContext(patch.object(self.s, "has_template", return_value=True, create=True))
+        for train, expected in (((900, 500, 0.79), State.MAP), (None, None)):
+            with patch.object(mapgraph, "find_train_in", return_value=train):
+                self.assertIs(situation.infer(self.s, self.frame, [("배경", 900, 300)]), expected)
+                self.assertIsNone(situation.infer(self.s, self.frame, [("취소", 900, 700)]))
+
+    # 2026-12-26 14:16 4층: 가진 기프트가 있어야 하는 선택지를 4분 동안 눌러 WCH-901로 멈춤
+    LOCKED = "트라우마 방지장을 가진 수감자에게 억압 작업을 지시한다"
+    OPEN = "억압 작업을 수감자에게 지시한다"
+
+    def test_choice_needing_a_gift_is_avoided(self):
+        self.addCleanup(theme.run.owned.clear)
+        choices = [events.Choice(self.LOCKED, ["트라우마 방지장 보유 시 선택 가능", "선택 시, E.G.O 기프트 획득"]),
+                   events.Choice(self.OPEN, ["판정 성공 시, 코스트 획득", "판정 실패 시, 체력 감소"])]
+        theme.run.owned.clear()
+        theme.run.owned.add("편광")
+        self.assertEqual(events.decide(choices)[0].title, self.OPEN)
+        theme.run.owned.add("트라우마 방지잠")          # 가진 이름이 조금 틀리게 기록돼도 가진 것으로 본다
+        self.assertEqual(events.decide(choices)[0].title, self.LOCKED)
+        theme.run.owned.clear()
+        battle = events.Choice("싸운다", ["전투 시작"])
+        self.assertEqual(events.decide([choices[0], battle])[0].title, self.LOCKED)
+
+    def test_choice_without_response_is_dropped(self):
+        choices = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("지나간다"), events.Choice("덤빈다", ["전투"])]
+        self.addCleanup(setattr, events, "_panel", events._Panel())
+        events._panel = events._Panel()
+        now = 100.0
+        with patch.object(events.time, "monotonic", side_effect=lambda: now):
+            picked = []
+            for _ in range(5):
+                chosen = events.decide(choices, events._unresponsive(choices))[0]
+                events._remember(choices, chosen)
+                picked.append(chosen.title)
+                now += 8
+            # 두 번씩 눌러도 그대로면 다음 것으로 넘어가고, 다 안 되면 처음부터. 전투는 끝까지 고르지 않는다.
+            self.assertEqual(picked, ["문을 연다", "문을 연다", "지나간다", "지나간다", "문을 연다"])
+            other = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("돌아간다")]
+            self.assertEqual(events._unresponsive(other), [])
+            now += events.SAME_PANEL_WITHIN + 1
+            self.assertEqual(events._unresponsive(choices), [])
+
+    def test_unknown_fusion_result_keeps_a_photo(self):
+        for raw, expected in (("죽복이있딭", [("FUS-104", True)]), ("불및꽃", [])):
+            screen = Mock(scale=1.0, exists=Mock(return_value=False), wait_for=Mock(return_value=True))
+            with patch.object(fusion_ui, "read_result_name", return_value=raw), patch.object(fusion_ui, "_at"), \
+                    patch.object(fusion_ui.diagnostics, "evidence"), patch.object(fusion_ui.codes, "report") as report:
+                name = fusion_ui._do_fuse(screen)
+            self.assertEqual(name, "불빛꽃" if not expected else raw)
+            self.assertEqual([(c.args[0], c.kwargs.get("photo")) for c in report.call_args_list], expected)
+
     def test_misread_flame_flower_name(self):
-        for text in ("-圈I꼬", "- 월I꼬", "불빛꽃"):
+        for text in ("-圈I꼬", "- 월I꼬", "불및꽃", "물및꽃", "불빛꽃"):
             self.assertEqual(fusion.canonical_burn_name(text), "불빛꽃")
         self.assertIsNone(fusion.canonical_burn_name("I꼬"))
 
@@ -488,6 +541,30 @@ class LogRegression(unittest.TestCase):
             nav._follow(self.s, self.frame)
             still.assert_called_once()
             self.assertEqual(click.call_args.args[1:], (1085, 428, 2))
+
+    def _follow_with(self, spots, on_map=True):
+        """멈춘 화면에서 다음 칸이 spots 순서로 보일 때 _follow가 누른 곳과 남긴 코드."""
+        nav = navigator.Navigator()
+        plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)
+        with patch.object(navigator, "wait_still", return_value=self.frame), \
+                patch.object(navigator, "still_on_map", **(dict(return_value=True) if on_map is True else dict(side_effect=on_map))), \
+                patch.object(mapgraph, "plan", plan), patch.object(navigator.codes, "report") as report, \
+                patch.object(nav, "_click", return_value=True) as click, \
+                patch.object(mapgraph, "predict_next", side_effect=spots):
+            nav._follow(self.s, self.frame)
+            kept = mapgraph.plan is plan
+        return [c.args[1:] for c in click.call_args_list], [c.args[0] for c in report.call_args_list], kept
+
+    def test_late_train_is_waited_for(self):
+        spot = (1085, 428, 2)
+        self.assertEqual(self._follow_with([None, None, None, spot, spot]), ([spot], [], True))
+        # 늦게 보인 자리가 움직이면 멈출 때까지 누르지 않는다
+        self.assertEqual(self._follow_with([None, None, (900, 428, 2), (960, 428, 2), spot, spot]), ([spot], [], True))
+        # 끝까지 안 보이면 전처럼 경고하고 다시 계산한다
+        clicks, codes_, kept = self._follow_with([None] * (2 + navigator.FOLLOW_RETRIES))
+        self.assertEqual((clicks, codes_, kept), ([], ["MAP-202"], False))
+        # 기다리는 사이 지도를 벗어나면 계획을 그대로 둔다
+        self.assertEqual(self._follow_with([None, None], on_map=[True, False]), ([], [], True))
 
     def test_failed_entry_keeps_step(self):
         plan = mapgraph.Plan([(190, 0)] * 3, ["battle"] * 3, 1)

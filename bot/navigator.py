@@ -28,6 +28,7 @@ ARRIVE_BLIND = 4.0          # 층 글자가 아예 안 읽히는 테마: 이만�
 ENTER_HOLD = 4.0            # 입장을 누른 뒤 지도가 보여도 이만큼은 전환 중으로 본다 (실측 최대 2.1초)
 MAX_SCANS = 3               # 한 층에서 전체 경로를 계산하는 최대 횟수
 FLOOR_CHECK_EVERY = 20.0
+FOLLOW_RETRIES = 7          # 다음 칸을 못 찾을 때 0.2초 간격으로 다시 보는 횟수
 MAP_CENTER = (960, 540, 600, 300)    # 지도 스크롤할 때 커서를 둘 영역
 NODE_CLICK = (28, 24)                # 노드 클릭 범위
 NODE_ENTER = (1705, 812, 250, 85)    # 노드 패널 '입장' 버튼
@@ -238,6 +239,18 @@ class Navigator:
             if not still_on_map(s, frame):
                 return                  # 넘어가는 중이었다. 계획은 그대로 둔다.
             spot = mapgraph.predict_next(s, frame)
+            # 지도가 막 떠오르는 중이면 멈춘 것처럼 보여도 열차가 아직 안 보일 수 있다 (2026-12-26 3판에 3번).
+            # 늦게 보인 자리는 움직이는 중일 수 있으므로 두 번 이어서 같을 때만 누른다.
+            seen = None
+            for _ in range(FOLLOW_RETRIES if spot is None else 0):
+                time.sleep(0.2)
+                frame = s.grab()
+                if not still_on_map(s, frame):
+                    return
+                last, seen = seen, mapgraph.predict_next(s, frame)
+                if last and seen and abs(seen[0] - last[0]) <= 6 and abs(seen[1] - last[1]) <= 6:
+                    spot = seen
+                    break
         if spot is not None:
             log.info("계획 %d/%d번째 칸 (%s)", p.step + 1, len(p.offsets), p.kinds[p.step])
             if self._click(s, *spot):
