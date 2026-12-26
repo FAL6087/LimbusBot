@@ -389,15 +389,18 @@ def find_train_in(s: Screen, fb: np.ndarray) -> tuple[float, float, float] | Non
 
 def node_in_bounds(x: float, y: float, *, connected=False) -> bool:
     # 가장자리 UI와 겹치는 좌표는 실제 선이 확인된 경우에만 허용.
-    return 60 <= x <= 1800 and (100 if connected else 140) <= y <= 880
+    return 60 <= x <= 1800 and (TOP_CONNECTED if connected else 140) <= y <= 880
 
 
-def predict_next(s: Screen, frame) -> tuple[float, float, float] | None:
-    """기억한 경로의 다음 칸이 지금 화면 어디에 있는지 (x, y, 배율) — 1920 기준."""
+TOP_CONNECTED = 85          # 한 줄 위 칸은 확대 지도에서 약 108. 간격이 몇 픽셀 어긋나게 재어질 수 있어 여유를 둔다
+TOP_CLICK = 105             # 그보다 위로 계산돼도 이보다 위는 누르지 않는다 (위쪽 자원 표시)
+
+
+def next_position(s: Screen, fb) -> tuple[tuple[float, float], float, float, float] | None:
+    """(열차가 있는 칸, 다음 칸 x, y, 배율). 누를 수 있는 자리인지는 보지 않는다. 열차가 안 보이면 None."""
     if plan is None or plan.done:
         return None
     dx, dy = plan.offsets[plan.step]
-    fb = _bright(frame)
     m = find_train_in(s, fb)
     if m:
         f, (ox, oy) = ZOOM_IN_FACTOR, TRAIN_TO_NODE_IN
@@ -406,13 +409,34 @@ def predict_next(s: Screen, frame) -> tuple[float, float, float] | None:
         if not m:
             return None
         f, (ox, oy) = 1.0, TRAIN_TO_NODE_OUT
-    x = m[0] + ox + dx * f
-    y = m[1] + oy + dy * f
+    origin = (m[0] + ox, m[1] + oy)
+    return origin, origin[0] + dx * f, origin[1] + dy * f, f
+
+
+def predict_next(s: Screen, frame) -> tuple[float, float, float] | None:
+    """기억한 경로의 다음 칸이 지금 화면 어디에 있는지 (x, y, 배율) — 1920 기준."""
+    fb = _bright(frame)
+    found = next_position(s, fb)
+    if found is None:
+        return None
+    origin, x, y, f = found
     if not node_in_bounds(x, y):
-        origin = (m[0] + ox, m[1] + oy)
         if not node_in_bounds(x, y, connected=True) or line_strength(fb, origin, (x, y), s.scale) < LINE_MIN:
             return None
     return x, y, f
+
+
+def explain_next(s: Screen, frame) -> str:
+    """다음 칸을 정하지 못한 이유를 로그에 남길 때 쓰는 값."""
+    if plan is None or plan.done:
+        return "계획 없음"
+    gap = "간격 (%.0f, %.0f)" % plan.offsets[plan.step]
+    fb = _bright(frame)
+    found = next_position(s, fb)
+    if found is None:
+        return f"열차 안 보임, {gap}"
+    origin, x, y, _ = found
+    return f"{gap}, 계산한 자리 ({x:.0f}, {y:.0f}), 연결선 {line_strength(fb, origin, (x, y), s.scale):.0f}"
 
 
 def find_next_zoomed_in_event(s: Screen, frame) -> tuple[float, float] | None:
