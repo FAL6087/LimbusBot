@@ -1059,7 +1059,7 @@ class Audit(unittest.TestCase):
             ocr_spy.assert_not_called()
 
     def test_shop_v2_buy_priority_and_top_recipe_fastpath(self):
-        # 1) Unchanged shelf reads items only once and puts missing recipe ingredient ahead of Tier 3 burn
+        # 1) Shelf is read again after each purchase; puts missing recipe ingredient ahead of Tier 3 burn
         shop.run.reset()
         theme.run.owned.clear()
         ing1 = shop.Item(0, "재에서 재로", "burn", 1, 935, 397)
@@ -1068,7 +1068,7 @@ class Audit(unittest.TestCase):
               patch.object(shop, "read_items", return_value=[burn3, ing1]) as ri,
               patch.object(shop, "cost", side_effect=[500, 500, 380, 380, 380, 180, 180])):
             self.assertEqual(shop.buy_priority(self.s, allow_shard=False), set())
-            self.assertEqual(ri.call_count, 1)
+            self.assertEqual(ri.call_count, 3)      # 살 때마다 자리가 바뀌므로 다시 읽음
             self.assertEqual([b.name for b in shop.run.bought], ["재에서 재로", "불빛꽃"])
 
         # 2) read_items skips 2.5x OCR when 1.5x cleanly recognizes burn gift, retries 2.5x on burn-badge miss

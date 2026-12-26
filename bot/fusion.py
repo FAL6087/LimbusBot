@@ -60,12 +60,18 @@ BURN_IV = {"불꽃의 편린", "업화 조각", "달궈진 놋쇠", "부화하�
 _BURN_BY_NORM = {"".join(b.split()): b for b in BURN_GIFTS}
 
 
+# Windows OCR이 늘 같은 모양으로 틀리는 이름 (2026-12-26 획득 창과 합성 결과에서 확인)
+_OCR_ALIAS = {"-圈I꼬": "불빛꽃", "-월I꼬": "불빛꽃"}
+
+
 def canonical_burn_name(name: str) -> str | None:
     """OCR로 읽은 이름을 표준 화상 기프트 이름으로 정규화. 아니면 None."""
     import difflib
     n = _norm(name)
     if len(n) < 2:
         return None
+    if n in _OCR_ALIAS:
+        return _OCR_ALIAS[n]
     if n in _BURN_BY_NORM:
         return _BURN_BY_NORM[n]
     m = difflib.get_close_matches(n, list(_BURN_BY_NORM), n=1, cutoff=0.70)

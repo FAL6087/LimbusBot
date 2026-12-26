@@ -273,6 +273,46 @@ class LogRegression(unittest.TestCase):
                 it = shop.read_items(self.s, self.frame, range(1, 8))[0]
             self.assertEqual((it.name, it.kw, it.tier), expected)
 
+    def test_shelf_is_read_again_after_each_purchase(self):
+        # 2026-12-26 3층: 하나를 사자 자리가 바뀌어, 두 번째로 고른 '재에서 재로' 자리에서 다른 기프트를 샀다
+        def gift(slot, name, tier, price):
+            return shop.Item(slot, name, "burn", tier, 0, 0, price)
+        shelf = [gift(0, "울화통", 2, 199), gift(1, "먼지에서 먼지로", 3, 231), gift(2, "재에서 재로", 1, 148)]
+        money, clicked = [600], []
+
+        def items(s, frame):
+            for slot, it in enumerate(shelf):       # 산 것이 빠지고 앞으로 당겨진다
+                it.slot = slot
+            return [shop.Item(**vars(it)) for it in shelf]
+
+        def buy(s, it, frame):
+            self.assertEqual(shelf[it.slot].name, it.name)
+            clicked.append(it.name)
+            money[0] -= shelf.pop(it.slot).price
+            return True
+        with patch.object(shop, "_clean_frame", return_value=self.frame), patch.object(shop, "read_items", side_effect=items), \
+                patch.object(shop, "cost", side_effect=lambda *a: money[0]), patch.object(shop, "_buy", side_effect=buy), \
+                patch.object(theme, "run", theme.RunState()):
+            shop.buy_priority(self.s, allow_shard=False)
+        self.assertEqual(sorted(clicked), ["먼지에서 먼지로", "울화통", "재에서 재로"])
+
+    def test_wrong_gift_is_recorded_by_popup_name(self):
+        for paid, shown, expected, warned in ((231, 148, "먼지에서 먼지로", True), (148, 140, "재에서 재로", False)):
+            it = shop.Item(2, "재에서 재로", "burn", 1, 0, 0, shown)
+            with patch.object(shop, "cost", side_effect=[600, 600 - paid]), patch.object(shop, "_at"), \
+                    patch.object(shop.gifticon, "shop_icon", return_value=None), \
+                    patch.object(fusion_ui, "read_result_name", return_value="먼지에서 먼지로"), \
+                    patch.object(shop, "run", shop.RunShop()), patch.object(theme, "run", theme.RunState()), \
+                    patch.object(shop.codes, "report") as report:
+                self.assertTrue(shop._buy(self.s, it, self.frame))
+                self.assertEqual(theme.run.owned, {expected})
+            self.assertEqual(report.called, warned)
+
+    def test_misread_flame_flower_name(self):
+        for text in ("-圈I꼬", "- 월I꼬", "불빛꽃"):
+            self.assertEqual(fusion.canonical_burn_name(text), "불빛꽃")
+        self.assertIsNone(fusion.canonical_burn_name("I꼬"))
+
     def test_price_cap_covers_misread_eight(self):
         def cap(tier, price):
             return shop.Item(0, "", None, tier, 0, 0, price).price_cap

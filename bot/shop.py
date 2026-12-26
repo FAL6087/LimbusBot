@@ -139,6 +139,11 @@ class Item:
     price: int | None = None
 
     @property
+    def key(self) -> tuple:
+        """진열이 다시 정렬돼도 같은 기프트를 알아보는 값."""
+        return self.name, self.tier, self.price
+
+    @property
     def price_cap(self) -> int:
         """아무리 비싸도 이 값. 가격의 8을 0으로 읽어 싸게 보는 일이 있어(약 6%) 등급별 최댓값과 함께 본다."""
         top = TIER_PRICE_MAX.get(self.tier, 400)
@@ -226,6 +231,11 @@ def read_items(s: Screen, frame, skip_slots: set[int] | tuple[int, ...] = ()) ->
     return out
 
 
+def _same_price(paid: int, shown: int) -> bool:
+    """낸 값과 진열 가격이 같은지. 진열 가격은 8을 0으로 읽는 일이 있어 둘을 같게 본다."""
+    return str(paid).replace("8", "0") == str(shown).replace("8", "0")
+
+
 def _buy(s: Screen, it: Item, frame) -> bool:
     """칸 클릭 → 구매 → 획득 확인. 코스트가 줄었는지로 성공 확인 (가격 글꼴은 OCR이 잘 틀려서)."""
     before = cost(s, frame)
@@ -243,9 +253,14 @@ def _buy(s: Screen, it: Item, frame) -> bool:
         _at(s, "buy_cancel", 0.4)
         close_popup(s)                    # 구매 창 대신 '기프트 정보' 창이 떴을 수 있음
         return False
+    from bot import fusion_ui, theme
+    name = it.name
+    if cheaper and it.price is not None and not _same_price(before - after, it.price):
+        got = fusion_ui.read_result_name(s, s.grab()).strip()
+        codes.report("SHP-204", "%s %d을 골랐는데 %d을 냄, 획득 창 이름 %s", it.name, it.price, before - after, got or "못 읽음")
+        name = got                        # 다른 기프트를 산 것이므로 고른 이름으로 기록하지 않는다
     _at(s, "gift_ok", 0.5)
-    from bot import theme
-    owned_name = fusion.canonical_burn_name(it.name) or fusion.canonical_hole_name(it.name) or it.name
+    owned_name = fusion.canonical_burn_name(name) or fusion.canonical_hole_name(name) or name
     if owned_name:
         theme.run.owned.add(owned_name)
     run.bought.append(Bought(owned_name, it.kw or "", it.tier, icon))
@@ -281,11 +296,13 @@ def buy_priority(s: Screen, allow_shard: bool = True,
 
     reserve: 사고 난 뒤 이만큼 남지 않으면 사지 않는다."""
     from bot import theme
-    done: set[int] = set()                # 이번 진열에서 산 칸 / 비싸서 못 산 칸 (새로고침하면 새로 시작)
+    done: set[tuple] = set()              # 이번 진열에서 산 것 / 비싸서 못 산 것 (새로고침하면 새로 시작)
     failed: set[int] = set()              # 코스트 부족 등으로 못 산 칸 → 같은 진열에서 재시도 방지
     kws = wanted_keywords()
     tier_set = set(needed_tiers) & {1, 2, 3}
-    shelf: list[Item] | None = None       # 같은 진열판은 한 번만 OCR 스캔 (매 구매마다 재스캔 제거)
+    # 하나를 사면 남은 기프트의 자리가 바뀐다 → 살 때마다 다시 읽는다 (2026-12-26 3층: '재에서 재로' 148 자리를
+    # 눌렀는데 '먼지에서 먼지로' 231을 삼). 못 샀으면 그대로라 다시 읽지 않는다.
+    shelf: list[Item] | None = None
 
     for _ in range(8):
         frame = _clean_frame(s)
@@ -307,7 +324,7 @@ def buy_priority(s: Screen, allow_shard: bool = True,
                       and not fusion.has(owned_names, fusion.SHARD))
         cands = [
             i for i in shelf
-            if i.slot not in done and (i.kw in kws or (need_shard and i.tier in tier_set))
+            if i.key not in done and (i.kw in kws or (need_shard and i.tier in tier_set))
             and (not reserve or c - i.price_cap >= reserve or i.name == fusion.SHARD)    # 진짜 편린은 남길 돈보다 먼저
         ]
         if not cands:
@@ -325,8 +342,10 @@ def buy_priority(s: Screen, allow_shard: bool = True,
         it = cands[0]
         if it.kw not in kws:
             log.info("상점: 편린 재료로 %d등급 %s 구매 시도", it.tier, it.name)
-        done.add(it.slot)                 # 샀으면 '구매 완료', 못 샀으면 비쌈 → 다음 후보 (더 싼 게 있을 수 있음)
-        if not _buy(s, it, frame):
+        done.add(it.key)                  # 샀으면 '구매 완료', 못 샀으면 비쌈 → 다음 후보 (더 싼 게 있을 수 있음)
+        if _buy(s, it, frame):
+            shelf = None
+        else:
             failed.add(it.slot)
     return failed
 
@@ -932,7 +951,7 @@ def buy_hole(s: Screen, floor: int | None, *, reserve=None, groups=fusion.HOLE_T
     from bot import theme
     if reserve is None:
         reserve = 100 if floor is not None and floor >= 4 else 0
-    done: set[int] = set()
+    done: set[tuple] = set()
     failed: set[int] = set()
     shelf: list[Item] | None = None
     buy_targets = {name for _, targets in groups for name in targets} | {"블러디 가젯", "네뷸라이저"}
@@ -954,7 +973,7 @@ def buy_hole(s: Screen, floor: int | None, *, reserve=None, groups=fusion.HOLE_T
         need_iv = fusion.next_hole_keyword(owned_names, groups=groups) is not None
         cands: list[tuple[tuple[int, int], Item]] = []
         for it in shelf:
-            if it.slot in done:
+            if it.key in done:
                 continue
             canon = fusion.canonical_hole_name(it.name)
             if canon and canon in buy_targets and not fusion.has(owned_names, canon):
@@ -965,8 +984,10 @@ def buy_hole(s: Screen, floor: int | None, *, reserve=None, groups=fusion.HOLE_T
             return failed
         cands.sort(key=lambda x: (x[0], x[1].slot))
         _, it = cands[0]
-        done.add(it.slot)
-        if not _buy(s, it, frame):
+        done.add(it.key)
+        if _buy(s, it, frame):
+            shelf = None                  # 진열 순서가 바뀌므로 다시 읽음
+        else:
             failed.add(it.slot)
     return failed
 
