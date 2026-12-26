@@ -63,6 +63,21 @@ class Audit(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder)
         return folder
 
+    def launcher_window(self):
+        """실행기 모듈과 숨긴 창. Windows에서는 건너뛰지 않으므로 창을 못 만들면 그대로 실패함."""
+        if sys.platform != "win32":
+            try:
+                import tkinter
+                tkinter.Tk().destroy()
+            except ModuleNotFoundError:
+                self.skipTest("tkinter가 설치되지 않아 실행기 창을 만들 수 없음")
+            except tkinter.TclError as exc:
+                self.skipTest(f"디스플레이가 없어 실행기 창을 만들 수 없음: {exc}")
+        import launcher
+        root = launcher.tk.Tk()
+        root.withdraw()
+        return launcher, root
+
     def test_unicode_io_and_bounds(self):
         root = self.temp_folder()
         path = Path(root, "한글폴더", "테스트이미지.png")
@@ -407,6 +422,8 @@ class Audit(unittest.TestCase):
                 engine.raw(self.frame)
             self.assertEqual(start.call_count, ocr.ATTEMPTS)
 
+    @unittest.skipUnless(hasattr(subprocess, "CREATE_NO_WINDOW"),
+                         "Windows 전용: launcher_alive()가 쓰는 subprocess.CREATE_NO_WINDOW가 없음")
     def test_diagnostic_process_and_skips(self):
         self.assertTrue("cost_digits/0".startswith(scene.SKIP_GROUPS))
         proc = self.mock(check.subprocess, "run", return_value=SimpleNamespace(stdout="1"))
@@ -617,6 +634,7 @@ class Audit(unittest.TestCase):
                 w.stop_child()
 
     def test_event_check_red_labels_and_fallback(self):
+        self.enterContext(patch("bot.screen.mss.mss"))      # 템플릿만 쓰므로 실제 화면 캡처는 필요 없음
         real_s = Screen()
         p_stuck = Path("debug/162549_stuck_EVENT.png")
         if p_stuck.exists():
@@ -829,9 +847,7 @@ class Audit(unittest.TestCase):
             controls._press_release()
             self.assertIn(call(0.25), slp.call_args_list)
 
-        import launcher
-        root = launcher.tk.Tk()
-        root.withdraw()
+        launcher, root = self.launcher_window()
         with patch.object(launcher.diagnostics, "text_log", return_value=launcher.logging.NullHandler()):
             app = launcher.App(root)
         self.addCleanup(app.on_close)
@@ -845,10 +861,8 @@ class Audit(unittest.TestCase):
         self.assertFalse(app.pause_button.enabled)
 
     def test_launcher_worker_window_error_and_log_tags(self):
-        import launcher
+        launcher, root = self.launcher_window()
         self.enterContext(patch.object(config, "DEBUG_DIR", self.temp_folder()))
-        root = launcher.tk.Tk()
-        root.withdraw()
         try:
             with patch.object(launcher.diagnostics, "text_log", return_value=launcher.logging.NullHandler()):
                 app = launcher.App(root)
