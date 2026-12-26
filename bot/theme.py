@@ -19,7 +19,7 @@ from bot.imgio import crop_box
 import cv2
 
 import config
-from bot import codes, controls, mapgraph, profiles
+from bot import codes, controls, diagnostics, mapgraph, packs, profiles
 from bot.screen import Match, Screen
 
 log = logging.getLogger("theme")
@@ -280,30 +280,34 @@ def current_difficulty(s: Screen, frame) -> str | None:
 
 
 # ---------------- 테마팩 선택 화면 ----------------
-def leftmost_pack_x(s: Screen, frame, avoid: list[str] = ()) -> tuple[float | None, bool]:
-    """팩 이름 줄을 글자로 읽어 (고를 팩의 가로 위치(1920 기준), 피할 팩인지).
-    피할 팩이 아닌 것 중 가장 왼쪽, 피할 팩만 보이면 그중 가장 왼쪽."""
+def best_pack_x(s: Screen, frame, floor: int | None, fast: bool) -> tuple[float | None, float]:
+    """팩 이름 줄을 글자로 읽어 (고를 팩의 가로 위치(1920 기준), 예상 시간 점수).
+    fast면 가장 빠를 팩(같으면 왼쪽), 아니면 가장 왼쪽 팩."""
     from bot import ocr
     lines = [ln for ln in ocr.read(frame, [v * s.scale for v in PACK_OCR_BAND])
              if sum('가' <= ch <= '힣' for ch in ln.text) >= 2]   # 한글 2자 이상 = 팩 이름 (잡음 줄 제외)
     if not lines:
-        return None, False
-    packs: list[list] = []                       # 두 줄로 나뉜 이름은 가로 위치가 같으므로 한 팩으로 묶음
+        return None, 0.0
+    columns: list[list] = []                     # 두 줄로 나뉜 이름은 가로 위치가 같으므로 한 팩으로 묶음
     for ln in sorted(lines, key=lambda l: l.cx):
-        if packs and ln.cx - packs[-1][0].cx < PACK_SAME_X * s.scale:
-            packs[-1].append(ln)
+        if columns and ln.cx - columns[-1][0].cx < PACK_SAME_X * s.scale:
+            columns[-1].append(ln)
         else:
-            packs.append([ln])
-    names = [" ".join(l.text for l in sorted(p, key=lambda l: l.cy)) for p in packs]
-    avoided = [any(re.search(p, ocr.squash(n)) for p in avoid) for n in names]
-    i = avoided.index(False) if False in avoided else 0
-    log.info("테마팩: 팩 이름 %s → %s '%s'", names,
-             "피할 팩을 뺀 가장 왼쪽" if any(avoided[:i]) else "가장 왼쪽", names[i])
-    return packs[i][0].cx / s.scale, avoided[i]
+            columns.append([ln])
+    names = [" ".join(l.text for l in sorted(c, key=lambda l: l.cy)) for c in columns]
+    if not fast:
+        log.info("테마팩: 팩 이름 %s → 가장 왼쪽 '%s'", names, names[0])
+        return columns[0][0].cx / s.scale, 0.0
+    known = [packs.lookup(ocr.squash(n), floor) for n in names]
+    scores = [p.score if p else 0.0 for p in known]
+    i = scores.index(min(scores))
+    log.info("테마팩: 팩 이름 %s → %s층에서 가장 빠를 '%s' (%s)", names, floor, known[i].name if known[i] else names[i],
+             ", ".join(f"{p.name} {v:+.0f}초" if p else f"{n} 모름" for n, p, v in zip(names, known, scores)))
+    return columns[i][0].cx / s.scale, scores[i]
 
 
 def on_theme_pack(s: Screen) -> None:
-    """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 피할 팩(avoid_packs)을 뺀 가장 왼쪽."""
+    """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 가장 빠를 팩(노말) 또는 가장 왼쪽."""
     profile = profiles.current()
     if profile.strategy == "double_hole" and run.floor is not None and run.floor > profile.max_floor:
         raise codes.fail("THM-901")
@@ -357,20 +361,18 @@ def on_theme_pack(s: Screen) -> None:
             _at(s, "first_arrow", 0.8)
             return
 
-    # 3) 지정 팩이 없거나 관측도 실패했으면 가장 왼쪽 팩
+    # 3) 지정 팩이 없거나 관측도 실패했으면 가장 빠를 팩 또는 가장 왼쪽 팩
     if bx is None:
-        avoid = profile.avoid_packs
-        bx, avoided = leftmost_pack_x(s, frame, avoid)
+        bx, score = best_pack_x(s, frame, floor, profile.fast_packs)
         for i in range(4):
-            if bx is not None and not (avoided and i < 2):   # 피할 팩만 읽혔으면 다른 이름을 놓쳤는지 두 번 더 확인
+            if bx is not None and not (score > packs.SLOW_SCORE and i < 2):   # 느린 팩만 읽혔으면 놓친 이름이 있는지 확인
                 break
             time.sleep(0.6)
             frame = s.grab()
-            again, again_avoided = leftmost_pack_x(s, frame, avoid)
+            again, again_score = best_pack_x(s, frame, floor, profile.fast_packs)
             if again is not None:
-                bx, avoided = again, again_avoided
-        if avoided:
-            log.info("테마팩: %s층 다른 팩이 없어 피할 팩을 고름", floor)
+                bx, score = again, again_score
+        diagnostics.evidence("theme_pack", frame, category="theme")
     if bx is None:
         if not (current_difficulty(s, frame) or ocr_floor(frame, FLOOR_TITLE_BOX, s.scale, quiet=True)):
             return
