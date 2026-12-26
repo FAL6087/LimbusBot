@@ -590,6 +590,7 @@ class LogRegression(unittest.TestCase):
                 patch.object(navigator, "still_on_map", **(dict(return_value=True) if on_map is True else dict(side_effect=on_map))), \
                 patch.object(mapgraph, "plan", plan), patch.object(navigator.codes, "report") as report, \
                 patch.object(nav, "_click", side_effect=reacts or [True] * 3) as click, \
+                patch.object(mapgraph, "explain_next", return_value=""), \
                 patch.object(mapgraph, "predict_next", side_effect=spots):
             nav._follow(self.s, self.frame)
             kept = mapgraph.plan is plan
@@ -605,6 +606,26 @@ class LogRegression(unittest.TestCase):
         self.assertEqual((clicks, codes_, kept), ([], ["MAP-202"], False))
         # 기다리는 사이 지도를 벗어나면 계획을 그대로 둔다
         self.assertEqual(self._follow_with([None, None], on_map=[True, False]), ([], [], True))
+
+    def test_top_row_node_measured_a_little_high(self):
+        """2026-12-26 18:20: 간격이 몇 픽셀 어긋나 한 줄 위 칸(약 108)이 한계 100을 벗어났다."""
+        blank = np.zeros((1080, 1920), np.uint8)
+        train = (900.0, 420.0, 0.98)
+        ox, oy = mapgraph.TRAIN_TO_NODE_IN
+        row = lambda y: (y - train[1] - oy) / mapgraph.ZOOM_IN_FACTOR
+        with patch.object(mapgraph, "find_train_in", return_value=train), patch.object(mapgraph, "_bright", return_value=blank), \
+                patch.object(mapgraph, "line_strength", return_value=188.5) as line:
+            for y, seen in ((108, True), (95, True), (86, True), (80, False)):
+                with patch.object(mapgraph, "plan", mapgraph.Plan([(190, row(y))], ["event"])):
+                    spot = mapgraph.predict_next(self.s, blank)
+                    self.assertEqual(spot is not None, seen, y)
+                    self.assertIn(f", {y})", mapgraph.explain_next(self.s, blank))
+            line.return_value = 0
+            with patch.object(mapgraph, "plan", mapgraph.Plan([(190, row(108))], ["event"])):
+                self.assertIsNone(mapgraph.predict_next(self.s, blank))
+        with patch.object(self.s, "wait_for", return_value=True, create=True), patch.object(controls, "cursor", return_value=(0, 0)):
+            navigator.Navigator()._click(self.s, 1085, 88, 2)
+        self.assertEqual(self.click.call_args.args[1:3], (1085, mapgraph.TOP_CLICK))
 
     def test_map_that_moved_after_the_click_is_clicked_again(self):
         old, new = (1089, 758, 2), (1089, 120, 2)

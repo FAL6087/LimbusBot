@@ -267,7 +267,8 @@ class Navigator:
                     return
             codes.report("MAP-202", "%d/%d번째 칸", p.step + 1, len(p.offsets))
         else:
-            codes.report("MAP-202", "%d/%d번째 칸의 위치를 화면에서 정할 수 없음", p.step + 1, len(p.offsets))
+            codes.report("MAP-202", "%d/%d번째 칸의 위치를 화면에서 정할 수 없음 (%s)", p.step + 1, len(p.offsets),
+                         mapgraph.explain_next(s, frame))
         self._drop()
 
     def _scan(self, s: Screen, floor: int | None) -> None:
@@ -360,6 +361,7 @@ class Navigator:
     def _click(self, s: Screen, x: float, y: float, factor: float) -> bool:
         """칸을 누르고 반응이 있으면 True. 입장 창이 안 뜬 이유가 화면 전환이어도 True (다음 바퀴가 판단)."""
         before = s.grab()
+        y = max(y, mapgraph.TOP_CLICK)
         controls.click_at(s.region, x, y, *NODE_CLICK, delay=0.1)
         where = controls.cursor()
         if s.wait_for("map/node_enter", timeout=1.8):
