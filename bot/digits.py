@@ -39,12 +39,12 @@ def _components(crop: np.ndarray, th: int | None = None) -> tuple[np.ndarray, np
     return b, cv2.connectedComponentsWithStats(b)[2]
 
 
-def left_icon_width(crop: np.ndarray, min_height: float) -> int:
+def left_icon_width(crop: np.ndarray, min_width: float, min_height: float) -> int:
     """왼쪽 끝에 잘려 걸린 그림(동전)의 폭. 없으면 0."""
     if not crop.size:
         return 0
     _, st = _components(crop)
-    return max((int(w) for x, _, w, h, _ in st[1:] if x == 0 and h > min_height), default=0)
+    return max((int(w) for x, _, w, h, _ in st[1:] if x == 0 and w >= min_width and h > min_height), default=0)
 
 
 def segment(crop: np.ndarray, th: int | None = None, scale: float = 1.0) -> list[np.ndarray]:

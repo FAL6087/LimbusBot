@@ -78,9 +78,11 @@ def _same_title(a: str, b: str) -> bool:
 
 
 def _locked(c: Choice) -> bool:
-    """'○○ 보유 시 선택 가능'인데 가진 기프트 중에 ○○이 없는 선택지."""
+    """'○○ 보유 시 선택 가능'인데 가진 기프트 중에 ○○이 없거나, 'N종 이상 있을 시 선택 가능'인 선택지."""
     from bot import theme
     text = ocr.squash(" ".join([c.title, *c.hints, c.bright]))
+    if re.search(r"\d종이상.{0,4}선택가능", text):
+        return True                 # '테마팩 전용 기프트 5종 이상 있을 시': 몇 종인지 세지 않으므로 못 고르는 것으로 본다
     if not re.search(r"보유.{0,2}선택가능", text):
         return False
     # 조건 글자가 한두 개 틀리게 읽혀도 가진 기프트를 알아본다.

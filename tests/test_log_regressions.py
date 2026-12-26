@@ -372,6 +372,21 @@ class LogRegression(unittest.TestCase):
             frame[y1 + 4:y1 + 50, x1 - 30:x1 + 22] = 220          # 왼쪽에 걸린 동전
             self.assertIsNone(digits.read(frame, shop.UPG_COST_BOX, shapes_only=True))
             self.assertEqual(shop._upg_cost(screen), 4)
+            frame[y1:y2, x1 - 30:x1 + 22] = 0
+            frame[y1 + 9:y1 + 44, x1 - 30:x1 + 7] = 220           # 두 자리면 조금만 걸린다 (2026-12-26 19:40 '90')
+            self.assertIsNone(digits.read(frame, shop.UPG_COST_BOX, shapes_only=True))
+            self.assertEqual(shop._upg_cost(screen), 4)
+            frame[y1:y2, x1 - 30:x1 + 22] = 0
+            frame[y1 + 9:y1 + 44, x1:x1 + 4] = 220                # 폭 4는 잘린 숫자일 수 있어 빼지 않는다
+            self.assertIsNone(shop._upg_cost(screen))
+
+    def test_choice_needing_a_gift_count_is_avoided(self):
+        locked = events.Choice("상층에서 내려왔다고 말하며, E.G.O 기프트를 보여준다",
+                               ["테마팩 전용 E.G.O 기프트 5종 이상 있을 시 선택 가능", "선택 시, E.G.O 기프트 획득"])
+        other = events.Choice("조용히 지나간다")
+        self.assertIs(events.decide([locked, other])[0], other)
+        reward = events.Choice("받는다", ["기프트 5종 이상 획득 가능"])
+        self.assertIs(events.decide([reward, other])[0], reward)
 
     def test_choice_without_response_is_dropped(self):
         choices = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("지나간다"), events.Choice("덤빈다", ["전투"])]
