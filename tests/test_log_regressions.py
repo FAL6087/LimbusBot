@@ -340,13 +340,13 @@ class LogRegression(unittest.TestCase):
         now = 100.0
         with patch.object(events.time, "monotonic", side_effect=lambda: now):
             picked = []
-            for _ in range(5):
+            for _ in range(7):
                 chosen = events.decide(choices, events._unresponsive(choices))[0]
                 events._remember(choices, chosen)
                 picked.append(chosen.title)
                 now += 8
-            # 두 번씩 눌러도 그대로면 다음 것으로 넘어가고, 다 안 되면 처음부터. 전투는 끝까지 고르지 않는다.
-            self.assertEqual(picked, ["문을 연다", "문을 연다", "지나간다", "지나간다", "문을 연다"])
+            # 세 번씩 눌러도 그대로면 다음 것으로 넘어가고, 다 안 되면 처음부터. 전투는 끝까지 고르지 않는다.
+            self.assertEqual(picked, ["문을 연다"] * 3 + ["지나간다"] * 3 + ["문을 연다"])
             other = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("돌아간다")]
             self.assertEqual(events._unresponsive(other), [])
             now += events.SAME_PANEL_WITHIN + 1
