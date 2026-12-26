@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 
-from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation, watchdog
+from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, packs, shop, theme, profiles, runner, situation, watchdog
 from bot.screen import Screen
 from bot.states import State
 from bot.imgio import imread_unicode
@@ -372,6 +372,21 @@ class LogRegression(unittest.TestCase):
             frame[y1 + 4:y1 + 50, x1 - 30:x1 + 22] = 220          # 왼쪽에 걸린 동전
             self.assertIsNone(digits.read(frame, shop.UPG_COST_BOX, shapes_only=True))
             self.assertEqual(shop._upg_cost(screen), 4)
+            frame[y1:y2, x1 - 30:x1 + 22] = 0
+            frame[y1 + 9:y1 + 44, x1 - 30:x1 + 7] = 220           # 두 자리면 조금만 걸린다 (2026-12-26 19:40 '90')
+            self.assertIsNone(digits.read(frame, shop.UPG_COST_BOX, shapes_only=True))
+            self.assertEqual(shop._upg_cost(screen), 4)
+            frame[y1:y2, x1 - 30:x1 + 22] = 0
+            frame[y1 + 9:y1 + 44, x1:x1 + 4] = 220                # 폭 4는 잘린 숫자일 수 있어 빼지 않는다
+            self.assertIsNone(shop._upg_cost(screen))
+
+    def test_choice_needing_a_gift_count_is_avoided(self):
+        locked = events.Choice("상층에서 내려왔다고 말하며, E.G.O 기프트를 보여준다",
+                               ["테마팩 전용 E.G.O 기프트 5종 이상 있을 시 선택 가능", "선택 시, E.G.O 기프트 획득"])
+        other = events.Choice("조용히 지나간다")
+        self.assertIs(events.decide([locked, other])[0], other)
+        reward = events.Choice("받는다", ["기프트 5종 이상 획득 가능"])
+        self.assertIs(events.decide([reward, other])[0], reward)
 
     def test_choice_without_response_is_dropped(self):
         choices = [events.Choice("문을 연다", ["코스트 획득"]), events.Choice("지나간다"), events.Choice("덤빈다", ["전투"])]
@@ -1063,6 +1078,63 @@ class LogRegression(unittest.TestCase):
         lines = [("2층탐사중", 160, 140)]
         with patch.object(ocr, "read", return_value=[ocr.Line("기입장", 1650, 800, 50, 25)]):
             self.assertEqual(situation.infer(self.s, self.frame, lines), State.NODE_PANEL)
+
+    def test_pick_fastest_theme_pack(self):
+        def row(*names):
+            return [ocr.Line(n, 220 + 270 * i, 665, 160, 30) for i, n in enumerate(names)]
+        slow = row("박스4 어즈害의 시련")
+        split = [ocr.Line("박스4 어즈害의", 220, 650, 160, 30), ocr.Line("시련", 225, 690, 160, 30), *row("", "어느 세계")[1:]]
+        for name, floor, reads, expected in (                      # 2026-12-26 로그에서 읽힌 글자 그대로
+                ("5판", 4, [row("박스4 어즈害의 시련", "빠져드는 택욕", "초라한 질孼", "가최爹:", "현혹. 방황. 물수")], 2),
+                ("3판", 4, [row("현호", "바한", "헛도는 나래", "1-기어오는 심연")], 2),
+                ("12판", 4, [row("凸환이직은 마침4", "역어치운 탐식", "어세짙은 오만", "박,택허즈害의 시련")], 1),
+                ("9판", 5, [row("라래 엮기", "기어오는 심연", "역어치운 탐식", "시간할인시간")], 2),
+                ("4판", 5, [row("심야청소", "7凸위罸i罾호了孑7", "헛도는 나래")], 2),
+                ("모르는 팩이 느린 팩보다 나음", 5, [row("심야청소", "7凸위罸i罾호了孑7")], 1),
+                ("이름이 두 줄로 나뉨", 4, [split], 1),
+                ("처음에 다른 이름을 놓침", 4, [slow, row("박스4 어즈害의 시련", "어느 세계")], 1),
+                ("느린 팩뿐", 4, [slow] * 3, 0),
+                ("중간에 못 읽음", 4, [slow, [], slow], 0),
+                ("층을 모르면 가장 왼쪽", None, [row("박스4 어즈害의 시련", "초라한 질투")], 0)):
+            with self.subTest(name), \
+                    patch.object(theme, "run", theme.RunState()), \
+                    patch.object(theme, "_fresh_frame", return_value=self.frame), \
+                    patch.object(theme, "detect_floor", return_value=floor), \
+                    patch.object(theme, "current_difficulty", return_value="normal"), \
+                    patch.object(theme, "_theme_gone", return_value=True), \
+                    patch.object(diagnostics, "evidence"), \
+                    patch.object(ocr, "read", side_effect=reads) as read, \
+                    patch.object(controls, "drag") as drag:
+                theme.on_theme_pack(self.s)
+                self.assertEqual(drag.call_args.args[0], 300 + 270 * expected + self.region["left"])
+                self.assertEqual(read.call_count, len(reads))
+        with patch.object(ocr, "read", return_value=row("박스4 어즈害의 시련", "초라한 질투")):
+            self.assertEqual(theme.best_pack_x(self.s, self.frame, 4, False)[:2], (300, 0))
+        self.assertFalse(profiles.HARD.fast_packs)
+        self.assertFalse(profiles.HOLE.fast_packs)
+
+    def test_pack_names_from_logs(self):
+        for floor, read, name in (
+                (1, "근-및해쐇*厝", "잊혀진 자들"), (1, "느및해진자들", "잊혀진 자들"), (1, "주하지 못하는", "속하지 못하는"),
+                (1, "17지. 통방. 기술", "둥지, 공방, 기술"), (1, "센앙과 침식", "신앙과 침식"), (1, "못과 방치", "못과 망치"),
+                (1, "사랑할수없하", "사랑할 수 없는"), (1, "사라6十 ^ 어 “", "사랑할 수 없는"), (1, "Å}랑할 ^ 어느", "사랑할 수 없는"),
+                (2, "라6十 ^ 이 -", "사랑할 수 없는"), (2, "후치", "(이름 미확인 B)"), (2, "'•• |}Ⅲ腦티ll테'", "신앙과 침식"),
+                (2, "닐스치뇐", "헬스치킨"), (2, "훼뚦을것", "꿰뚫을 것"), (2, "十스라질것", "으스러질 것"),
+                (3, "가정에 볼리는", "감정에 홀리는 것"), (3, "절 앞에 게으른 거", "감정 앞에 게으른 것"),
+                (3, "남결에 굶주린", "감정에 굶주린 것"), (3, "오픈련", "오픈런"),
+                (4, "9!도는나래", "헛도는 나태"), (4, ",적 정오하시련", "자색 정오의 시련"), (4, "하호", "현혹, 방황, 불신"),
+                (4, "바한", "현혹, 방황, 불신"), (4, "위호급칼인렛4간", "워프특급 살인사건"), (4, "볼리는것들", "흘리는 것들"),
+                (4, "박택 허즈害의 시련", "호박색 어스름의 시련"), (5, "훼고 풂는 이들", "꿰고 뚫는 이들"),
+                (5, "十르고 베는 이코", "가르고 베는 이들"), (5, "라래 역기그", "타래 엮기"), (5, "ezü경험 1”", "경험기억")):
+            with self.subTest(read):
+                found = packs.lookup(ocr.squash(read), floor)
+                self.assertEqual(found and found.name, name)
+        for floor in range(1, 6):                                # 같은 이름이면 시간 요약에서 합쳐진다
+            names = [p.name for p in packs.PACKS if floor in p.floors]
+            self.assertEqual(len(names), len(set(names)))
+        self.assertIsNone(packs.lookup("절자락준", 5))
+        self.assertIsNone(packs.lookup("라래엮기", 4))             # 나오지 않는 층의 값은 쓰지 않는다
+        self.assertIsNone(packs.lookup(ocr.squash("자색 어스름의 시련"), 4))
 
     def test_unconnected_map_clicks(self):
         paths = sorted(Path("debug/sessions").glob("20261219_*/screens/*mapclick_before.png"))

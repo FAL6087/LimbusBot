@@ -43,7 +43,7 @@ class Profile:
     ego_keyword_word: str             # 키워드 연 뒤 오른쪽 첫 기프트 설명에 보일 글자 (열렸는지 확인)
     ego_gifts: list[Box]              # 오른쪽 목록에서 고를 기프트 줄
     # ---- 테마팩 ----
-    difficulty: str                   # "normal" / "hard" — 모든 층에서 이 난이도의 가장 왼쪽 팩
+    difficulty: str                   # "normal" / "hard" — 모든 층에서 이 난이도의 팩
     gift_keywords: list[str]          # 모든 기프트 보상에서 고를 키워드 순서 (설명 글자로 판단)
     # ---- 이벤트 ----
     events: EventRules
@@ -54,6 +54,7 @@ class Profile:
     observe_gifts: list[str] = field(default_factory=list)
     floor_difficulties: dict[int, str] = field(default_factory=dict)
     floor_packs: dict[int, list[str]] = field(default_factory=dict)
+    fast_packs: bool = False          # 지정 팩이 없는 층에서 가장 빠를 팩을 고름 (bot/packs.py). False면 가장 왼쪽
 
     @property
     def uses_hole(self) -> bool:
@@ -78,6 +79,7 @@ NORMAL = Profile(
     ego_keyword_word="화상",
     ego_gifts=[(1460, 395, 580, 135),               # 화상 목록 위에서 1번째
                (1460, 555, 580, 135)],              # 화상 목록 위에서 2번째
+    fast_packs=True,
     gift_keywords=["화상"],                         # 테마팩 보상·전투 보상·이벤트 기프트: 화상만 (진동은 무시)
     events=EventRules(
         rupture=[],                    # (예전 파열 예외는 폐기 — 키워드 기프트는 events.score에서 화상 우선)
@@ -107,7 +109,7 @@ NORMAL = Profile(
 
 # 하드: 별의 가호 1 시작의 별 · 4 쏟아지는 유성우 · 7 성운의 종애 · 8 별빛의 인도 (모두 기본, +/++ 아님)
 # 카드 배치: 5칸 × 2줄, 칸 간격 ≈297 (1번 343 / 3번 940 / 10번 1535 실측에서 맞춤)
-HARD = replace(NORMAL, name="하드", difficulty="hard", use_weekly_bonus=True,
+HARD = replace(NORMAL, name="하드", difficulty="hard", use_weekly_bonus=True, fast_packs=False,   # 실측이 노말뿐
                star_cards=[(343, 295, 200, 45), (1237, 295, 200, 45), (640, 655, 200, 45), (938, 655, 200, 45)])
 
 # 구멍런: 1~4층 노말 → 5층 하드 전환, 별의 가호 1·3번(기본), 호흡 '물부리' + 관측('성대한 환대', '날카로운 실과 바늘')

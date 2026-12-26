@@ -547,7 +547,7 @@ def fuse_all(s: Screen, last_floor: bool = False) -> None:
 
 
 # ---------------- 강화 ----------------
-UPG_COIN_HEIGHT = 40                       # 강화 창 코스트 옆 동전의 최소 높이 (숫자는 더 낮음)
+UPG_COIN = (5, 25)                        # 강화 창 코스트 칸 왼쪽에 걸린 동전 조각의 최소 (폭, 높이). 실측: '4' 옆 높이 40 넘음, '90' 옆 7x35
 UPG_COST_BOX = (1522, 128, 1645, 182)     # 강화 창 오른쪽 위 코스트 (상점 코스트 칸은 가려짐)
                                           # 1535부터면 '302'의 3이 잘림 (2026-12-26 사진 181장 중 150장 → 1522는 모두 읽음)
 UPG_NAME_BOX = (455, 262, 840, 405)       # 강화 창 왼쪽: 고른 기프트 이름 칸
@@ -627,8 +627,8 @@ def _upg_cost(s: Screen) -> int | None:
     frame, box = s.grab(), [v * s.scale for v in UPG_COST_BOX]
     value = digits.read(frame, box, s.scale, shapes_only=True)
     if value is None:
-        # 한 자리 코스트는 가운데로 모여 왼쪽 동전 그림이 칸에 걸린다 → 동전을 빼고 다시 읽음 (2026-12-26 16:20 '4')
-        coin = digits.left_icon_width(crop_box(frame, box), UPG_COIN_HEIGHT * s.scale)
+        # 한두 자리 코스트는 가운데로 모여 왼쪽 동전 그림이 칸에 걸린다 → 동전을 빼고 다시 읽음 (2026-12-26 16:20 '4')
+        coin = digits.left_icon_width(crop_box(frame, box), *(v * s.scale for v in UPG_COIN))
         if coin:
             value = digits.read(frame, [box[0] + coin, *box[1:]], s.scale, shapes_only=True)
     return digits.read(frame, box, s.scale) if value is None else value

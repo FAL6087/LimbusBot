@@ -11,6 +11,7 @@ from __future__ import annotations
 import difflib
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -18,7 +19,7 @@ from bot.imgio import crop_box
 import cv2
 
 import config
-from bot import codes, controls, mapgraph, profiles
+from bot import codes, controls, diagnostics, mapgraph, pack_log, packs, profiles
 from bot.screen import Match, Screen
 
 log = logging.getLogger("theme")
@@ -38,6 +39,7 @@ PACK_GRAB_SIZE = (130, 90)   # 팩을 잡는 범위 (중상단 근처에서 랜�
 PACK_TITLE_Y = (630, 735)    # 팩 이름 글자가 있는 높이 범위
 PACK_GRAB_Y = 430            # 드래그 시작: 팩 중상단
 PACK_DRAG_DY = 380           # 아래로 끌 거리
+PACK_SAME_X = 100            # 이름 줄의 가로 위치 차이가 이보다 작으면 같은 팩
 FLOOR_BOX = (805, 150, 872, 203)  # 'N층' 글자 위치 (x1, y1, x2, y2)
 FLOOR_TITLE_BOX = (780, 140, 1140, 212)   # 'N층 테마팩 선택' 제목 전체 (OCR용)
 MAP_FLOOR_BOX = (55, 125, 300, 190)       # 지도 왼쪽 위 'N층 탐사 중' (OCR용)
@@ -45,7 +47,6 @@ MAP_FLOOR_BOX = (55, 125, 300, 190)       # 지도 왼쪽 위 'N층 탐사 중' 
 
 def ocr_floor(frame, box, scale: float, quiet: bool = False) -> int | None:
     """'N층 ...' 글자를 OCR로 읽어 N. 못 읽으면 None."""
-    import re
     from bot import ocr
     from bot.screen import bright
     x1, y1, x2, y2 = (int(v * scale) for v in box)
@@ -85,11 +86,13 @@ class RunState:
     packs: dict[int, str] = field(default_factory=dict)
     owned: set[str] = field(default_factory=set)   # 이번 판에 테마팩 보상으로 고른 필수 기프트
 
+    choice: pack_log.Choice | None = None          # 방금 고른 팩. 층이 바뀔 때 시간 기록이 가져간다
+
     arriving: int | None = None    # 팩을 고른 뒤 도착을 기다리는 층. 새 지도가 뜰 때까지 이전 층 지도가 남아 있다.
     arrived_at: float = 0.0        # 팩을 고른 시각 (monotonic)
 
     def start_new_run(self) -> None:
-        self.arriving = None
+        self.arriving = self.choice = None
         self.floor = 1
         self.stage_retries.clear()
         self.refreshes.clear()
@@ -279,20 +282,39 @@ def current_difficulty(s: Screen, frame) -> str | None:
 
 
 # ---------------- 테마팩 선택 화면 ----------------
-def leftmost_pack_x(s: Screen, frame) -> float | None:
-    """팩 이름 줄을 글자로 읽어 가장 왼쪽 팩의 가로 위치(1920 기준). 종류는 상관없음."""
+def best_pack_x(s: Screen, frame, floor: int | None, fast: bool) -> tuple[float | None, float, pack_log.Choice | None]:
+    """팩 이름 줄을 글자로 읽어 (고를 팩의 가로 위치(1920 기준), 예상 시간 점수, 고른 팩).
+    fast면 가장 빠를 팩(같으면 왼쪽), 아니면 가장 왼쪽 팩."""
     from bot import ocr
     lines = [ln for ln in ocr.read(frame, [v * s.scale for v in PACK_OCR_BAND])
              if sum('가' <= ch <= '힣' for ch in ln.text) >= 2]   # 한글 2자 이상 = 팩 이름 (잡음 줄 제외)
     if not lines:
-        return None
-    ln = min(lines, key=lambda l: l.cx)
-    log.info("테마팩: 팩 이름 %s → 가장 왼쪽 '%s'", [l.text for l in sorted(lines, key=lambda l: l.cx)], ln.text)
-    return ln.cx / s.scale
+        return None, 0.0, None
+    columns: list[list] = []                     # 두 줄로 나뉜 이름은 가로 위치가 같으므로 한 팩으로 묶음
+    for ln in sorted(lines, key=lambda l: l.cx):
+        if columns and ln.cx - columns[-1][0].cx < PACK_SAME_X * s.scale:
+            columns[-1].append(ln)
+        else:
+            columns.append([ln])
+    names = [" ".join(l.text for l in sorted(c, key=lambda l: l.cy)) for c in columns]
+    known = [packs.lookup(ocr.squash(n), floor) for n in names]
+
+    def choice(i: int, score: float | None) -> pack_log.Choice:
+        return pack_log.Choice(known[i].name if known[i] else "", names[i], profiles.current().floor_difficulty(floor),
+                               score, tuple(names))
+
+    if not fast:
+        log.info("테마팩: 팩 이름 %s → 가장 왼쪽 '%s'", names, names[0])
+        return columns[0][0].cx / s.scale, 0.0, choice(0, None)
+    scores = [p.score if p else 0.0 for p in known]
+    i = scores.index(min(scores))
+    log.info("테마팩: 팩 이름 %s → %s층에서 가장 빠를 '%s' (%s)", names, floor, known[i].name if known[i] else names[i],
+             ", ".join(f"{p.name} {v:+.0f}초" if p else f"{n} 모름" for n, p, v in zip(names, known, scores)))
+    return columns[i][0].cx / s.scale, scores[i], choice(i, scores[i])
 
 
 def on_theme_pack(s: Screen) -> None:
-    """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 가장 왼쪽."""
+    """테마팩: 난이도(층별 설정 포함)를 맞추고 → 지정 팩 우선(없으면 새로고침→관측), 지정 없으면 가장 빠를 팩(노말) 또는 가장 왼쪽."""
     profile = profiles.current()
     if profile.strategy == "double_hole" and run.floor is not None and run.floor > profile.max_floor:
         raise codes.fail("THM-901")
@@ -312,7 +334,7 @@ def on_theme_pack(s: Screen) -> None:
     # 2) 층별 목표 팩이 있으면: 화면 탐색 → 새로고침(최대 3회) → 테마팩 관측
     wanted = _wanted_packs(s, floor) if floor else []
     bx: float | None = None
-    chosen = None
+    chosen = choice = None
     if wanted:
         double = profiles.current().strategy == "double_hole"
 
@@ -334,6 +356,8 @@ def on_theme_pack(s: Screen) -> None:
             m, chosen = match(frame)
         if m is not None:
             bx = _to_base(s, m)[0]
+            name = PACK_NAMES.get(m.name, m.name)
+            choice = pack_log.Choice(name, name, want)
             log.info("테마팩: %s층 목표 팩 발견 (%.0f) → 드래그", floor, bx)
         elif floor is not None and run.refreshes.get(floor, 0) < 3:
             run.refreshes[floor] = run.refreshes.get(floor, 0) + 1
@@ -346,15 +370,18 @@ def on_theme_pack(s: Screen) -> None:
             _at(s, "first_arrow", 0.8)
             return
 
-    # 3) 지정 팩이 없거나 관측도 실패했으면 가장 왼쪽 팩
+    # 3) 지정 팩이 없거나 관측도 실패했으면 가장 빠를 팩 또는 가장 왼쪽 팩
     if bx is None:
-        bx = leftmost_pack_x(s, frame)
-        for _ in range(4):
-            if bx is not None:
+        bx, score, choice = best_pack_x(s, frame, floor, profile.fast_packs)
+        for i in range(4):
+            if bx is not None and not (score > packs.SLOW_SCORE and i < 2):   # 느린 팩만 읽혔으면 놓친 이름이 있는지 확인
                 break
             time.sleep(0.6)
             frame = s.grab()
-            bx = leftmost_pack_x(s, frame)
+            again, again_score, again_choice = best_pack_x(s, frame, floor, profile.fast_packs)
+            if again is not None:
+                bx, score, choice = again, again_score, again_choice
+        diagnostics.evidence("theme_pack", frame, category="theme")
     if bx is None:
         if not (current_difficulty(s, frame) or ocr_floor(frame, FLOOR_TITLE_BOX, s.scale, quiet=True)):
             return
@@ -365,6 +392,7 @@ def on_theme_pack(s: Screen) -> None:
     gw, gh = (v * s.scale for v in PACK_GRAB_SIZE)
     controls.drag(x1, y1, x2, y2, delay=0.05, grab_w=gw, grab_h=gh)
     if _theme_gone(s, timeout=3.0):
+        run.choice = choice or pack_log.Choice("", "", want)
         if floor is not None:
             run.floor = floor + 1
             if chosen:

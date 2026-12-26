@@ -14,7 +14,7 @@ import time
 import keyboard
 
 import config
-from bot import codes, controls, diagnostics, fusion_ui, handlers, memory, navigator, ocr, shop, situation, states, theme, watchdog
+from bot import codes, controls, diagnostics, fusion_ui, handlers, memory, navigator, ocr, pack_log, shop, situation, states, theme, watchdog
 from bot.handlers import HANDLERS, premove
 from bot.navigator import nav
 from bot.screen import Screen
@@ -72,6 +72,7 @@ class Runner:
         self._paused_at = None
         self._hotkeys = []
         self.watchdog = watchdog.Watchdog(time.time())
+        self.pack_log = pack_log.PackLog()
 
     def _setup(self) -> None:
         diagnostics.event("window", resolution=[self.screen.region["width"], self.screen.region["height"]],
@@ -115,6 +116,7 @@ class Runner:
         now = time.time()
         if self.paused and self._paused_at is not None:
             self.watchdog.shift(now - self._paused_at)
+            self.pack_log.shift(now - self._paused_at)
             self._paused_at = None
         else:
             self._paused_at = now
@@ -140,6 +142,7 @@ class Runner:
         finally:
             self.running = False
             controls.idle.stop()
+            self.pack_log.close("중단", time.time())
         log.info("종료 (완료 %d판, 패배 %d판)", self.runs_done, self.defeats)
 
     def _loop(self) -> None:
@@ -173,6 +176,7 @@ class Runner:
             diagnostics.event("state", state=cur.name, detector=detector, runs_done=self.runs_done)
         if self.watchdog.observe(cur, time.time()):
             diagnostics.event("stage", stage=self.watchdog.stage)
+            self.pack_log.stage(self.watchdog.stage, time.time())
         if cur != self._state:
             previous, self._state = self._state, cur
             self._transition(previous, cur)
@@ -220,6 +224,8 @@ class Runner:
                 self._run_open = True
                 diagnostics.event("run", what="resume")
             diagnostics.event("run", what="floor", floor=floor)
+            choice, theme.run.choice = theme.run.choice, None
+            self.pack_log.begin(choice, floor, self.runs_done + self.defeats + 1, time.time())
 
     def _transition(self, prev: State, cur: State) -> None:
         log.info("화면: %s → %s", prev.name, cur.name)
@@ -234,14 +240,18 @@ class Runner:
             self._defeated = self._settling = False
             self._run_open = True
             self.watchdog.milestone(time.time())
+            self.pack_log.close("중단", time.time())      # 결과 화면 없이 새 판으로 넘어간 경우
             diagnostics.event("run", what="start")
         elif cur == State.DEFEAT:
             self._defeated = self._settling = True
+            self.pack_log.result_seen(time.time())
         elif self._defeated and cur in PLAYING:
             log.info("패배로 읽었지만 판이 계속됨 → 패배 표시 취소")
             self._defeated = self._settling = False
+            self.pack_log.still_playing()
         elif cur == State.RUN_COMPLETE:
             self._settling = True
+            self.pack_log.result_seen(time.time())
         elif self._settling and cur in HOME:
             # 결과 화면과 보상 확인 사이에는 로딩과 미인식 프레임이 끼어들 수 있어 로비까지 와야 한 판으로 센다.
             self._settling = False
@@ -250,6 +260,7 @@ class Runner:
     def _finish_run(self) -> None:
         self._run_open = False
         self.watchdog.milestone(time.time())
+        self.pack_log.close("패배" if self._defeated else pack_log.DONE, time.time())
         if self._defeated:
             self._defeated = False
             self.defeats += 1
@@ -295,6 +306,7 @@ class Runner:
                              codes.CODES[alarm.code].title)
         step = self.watchdog.plan(alarm.step)
         codes.report(alarm.code, "%s %.0f초 → %s", alarm.where, alarm.seconds, step)
+        self.pack_log.recovery()
         diagnostics.event("recovery", attempt=alarm.step + 1, step=step, cause=alarm.code,
                           elapsed=round(alarm.seconds, 2))
         self.screen.refresh_window()

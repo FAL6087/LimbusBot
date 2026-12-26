@@ -130,6 +130,7 @@ class Recovery(unittest.TestCase):
     def test_game_window_is_focused_before_escape(self):
         r = runner.Runner.__new__(runner.Runner)
         r.screen, r._state, r.watchdog = Mock(), State.EVENT, Mock(button_allowed=False, esc_allowed=True)
+        r.pack_log = Mock()
         r.watchdog.plan.return_value = "ESC"
         alarm = watchdog.Alarm("WCH-201", "이벤트", 150.0, 2)
         with patch.object(controls, "press") as press, patch.object(runner.navigator, "close_dialog", return_value=False), \
