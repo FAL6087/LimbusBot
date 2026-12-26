@@ -158,10 +158,11 @@ def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> Stat
             and _any(lines, "승률", "피해량", "피매량", box=(1250, 750, 1920, 1080))
             and not _any(lines, "확인", "취소", "보상", "설정", "포기")):
         return State.BATTLE_PREP
-    # 일부 테마에서는 층 표기가 어두워 판독이 불가능하다.
+    # 일부 테마에서는 층 표기가 어둡거나 지도 칸에 가려 판독이 불가능하다.
+    # 열차만 보고 판단하며, 덜 뚜렷하면 앞면까지 맞는지 본다 (2026-12-26 14:21 4층: 0.79라서 30초 정체).
     if s.has_template("map/train") is True and not _any(lines, "취소", "확인", "포기", "TURN"):
         from bot import mapgraph
-        if mapgraph.find_bright(s, "map/train", mapgraph._bright(frame), 0.88):
+        if mapgraph.find_train_in(s, mapgraph._bright(frame)):
             return State.MAP
     return None
 

@@ -308,6 +308,14 @@ class LogRegression(unittest.TestCase):
                 self.assertEqual(theme.run.owned, {expected})
             self.assertEqual(report.called, warned)
 
+    def test_map_with_covered_floor_text_is_known_by_the_train(self):
+        self.enterContext(patch.object(theme, "ocr_floor", return_value=None))
+        self.enterContext(patch.object(self.s, "has_template", return_value=True, create=True))
+        for train, expected in (((900, 500, 0.79), State.MAP), (None, None)):
+            with patch.object(mapgraph, "find_train_in", return_value=train):
+                self.assertIs(situation.infer(self.s, self.frame, [("배경", 900, 300)]), expected)
+                self.assertIsNone(situation.infer(self.s, self.frame, [("취소", 900, 700)]))
+
     # 2026-12-26 14:16 4층: 가진 기프트가 있어야 하는 선택지를 4분 동안 눌러 WCH-901로 멈춤
     LOCKED = "트라우마 방지장을 가진 수감자에게 억압 작업을 지시한다"
     OPEN = "억압 작업을 수감자에게 지시한다"
