@@ -1109,7 +1109,7 @@ class LogRegression(unittest.TestCase):
                 self.assertEqual(drag.call_args.args[0], 300 + 270 * expected + self.region["left"])
                 self.assertEqual(read.call_count, len(reads))
         with patch.object(ocr, "read", return_value=row("박스4 어즈害의 시련", "초라한 질투")):
-            self.assertEqual(theme.best_pack_x(self.s, self.frame, 4, False), (300, 0))
+            self.assertEqual(theme.best_pack_x(self.s, self.frame, 4, False)[:2], (300, 0))
         self.assertFalse(profiles.HARD.fast_packs)
         self.assertFalse(profiles.HOLE.fast_packs)
 
