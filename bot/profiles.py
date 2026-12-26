@@ -54,7 +54,7 @@ class Profile:
     observe_gifts: list[str] = field(default_factory=list)
     floor_difficulties: dict[int, str] = field(default_factory=dict)
     floor_packs: dict[int, list[str]] = field(default_factory=dict)
-    avoid_packs: dict[int, list[str]] = field(default_factory=dict)   # 층별로 다른 팩이 있으면 고르지 않을 팩 이름
+    avoid_packs: list[str] = field(default_factory=list)   # 다른 팩이 있으면 고르지 않을 팩 (띄어쓰기를 뺀 이름의 정규식)
 
     @property
     def uses_hole(self) -> bool:
@@ -80,7 +80,9 @@ NORMAL = Profile(
     ego_gifts=[(1460, 395, 580, 135),               # 화상 목록 위에서 1번째
                (1460, 555, 580, 135)],              # 화상 목록 위에서 2번째
     # 마지막 전투가 4~5분으로 다른 팩(약 1분 50초)보다 길다 (2026-12-26 노말 16판)
-    avoid_packs={4: ["호박색 어스름의 시련"], 5: ["심야청소"]},
+    # '호박색 어스름의 시련'은 '박스4 어즈害의 시련', '박색 어즈害의 시련', '박,택허즈害의 시련'으로 읽힌다.
+    # 색만 다른 시련까지 피하지 않도록 '박'은 꼭 있어야 한다.
+    avoid_packs=[r"박.{0,2}[어허][스즈].{1,2}의시", "심야청소"],
     gift_keywords=["화상"],                         # 테마팩 보상·전투 보상·이벤트 기프트: 화상만 (진동은 무시)
     events=EventRules(
         rupture=[],                    # (예전 파열 예외는 폐기 — 키워드 기프트는 events.score에서 화상 우선)
@@ -110,7 +112,7 @@ NORMAL = Profile(
 
 # 하드: 별의 가호 1 시작의 별 · 4 쏟아지는 유성우 · 7 성운의 종애 · 8 별빛의 인도 (모두 기본, +/++ 아님)
 # 카드 배치: 5칸 × 2줄, 칸 간격 ≈297 (1번 343 / 3번 940 / 10번 1535 실측에서 맞춤)
-HARD = replace(NORMAL, name="하드", difficulty="hard", use_weekly_bonus=True, avoid_packs={},
+HARD = replace(NORMAL, name="하드", difficulty="hard", use_weekly_bonus=True, avoid_packs=[],
                star_cards=[(343, 295, 200, 45), (1237, 295, 200, 45), (640, 655, 200, 45), (938, 655, 200, 45)])
 
 # 구멍런: 1~4층 노말 → 5층 하드 전환, 별의 가호 1·3번(기본), 호흡 '물부리' + 관측('성대한 환대', '날카로운 실과 바늘')

@@ -1082,15 +1082,18 @@ class LogRegression(unittest.TestCase):
     def test_avoid_slow_theme_packs(self):
         def line(text, cx, y=680):
             return ocr.Line(text, cx - 80, y, 160, 30)
-        slow4, slow5 = line("호박색 어스름의 시련", 400), line("심야 청소", 400)
+        slow4, slow5 = line("호박색 어스름의 시련", 400), line("심야 청소", 200)
         other = line("증오와 절망", 800)
         split = [line("호박색 어스름의", 400, 650), line("시련", 405, 690)]
         for floor, reads, expected in (
                 (4, [[slow4, other]], 800), (5, [[slow5, other]], 800),
                 (4, [split + [other]], 800),                       # 이름이 두 줄로 나뉨
-                (4, [[line("호박색 어스름의 시현", 400), other]], 800),  # 한 글자 오독
+                (4, [[line("박스4 어즈害의 시련", 400), other]], 800),    # 5·11·14판 4층에서 읽힌 글자
+                (4, [[line("박색 `어즈害의 시련", 400), other]], 800),    # 6·16판 5층
+                (4, [[line("박,택허즈害의 시련", 400), other]], 800),     # 12판 4층
+                (4, [[line("자색 어즈害의 시련", 400), other]], 400),
                 (4, [[line("자색 어스름의 시련", 400), other]], 400),    # 색이 다른 팩은 그대로
-                (3, [[slow4, other]], 400),                        # 지정한 층에서만
+                (5, [[slow5, slow4, other]], 800),                 # 둘 다 있으면 둘 다 피함
                 (4, [[slow4], [slow4, other]], 800),               # 처음에 다른 이름을 놓침
                 (4, [[slow4]] * 3, 400),                           # 다른 팩이 없으면 그대로 고름
                 (4, [[slow4], [], [slow4]], 400)):

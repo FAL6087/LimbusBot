@@ -11,6 +11,7 @@ from __future__ import annotations
 import difflib
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -46,7 +47,6 @@ MAP_FLOOR_BOX = (55, 125, 300, 190)       # 지도 왼쪽 위 'N층 탐사 중' 
 
 def ocr_floor(frame, box, scale: float, quiet: bool = False) -> int | None:
     """'N층 ...' 글자를 OCR로 읽어 N. 못 읽으면 None."""
-    import re
     from bot import ocr
     from bot.screen import bright
     x1, y1, x2, y2 = (int(v * scale) for v in box)
@@ -280,12 +280,6 @@ def current_difficulty(s: Screen, frame) -> str | None:
 
 
 # ---------------- 테마팩 선택 화면 ----------------
-def _is_avoided(sq: str, avoid: list[str]) -> bool:
-    """피할 팩 이름인지. '자색 어스름의 시련'처럼 색만 다른 팩(비율 0.82)은 걸리지 않게 0.85 이상만 인정."""
-    from bot import ocr
-    return any(w in sq or difflib.SequenceMatcher(None, w, sq).ratio() >= 0.85 for w in map(ocr.squash, avoid))
-
-
 def leftmost_pack_x(s: Screen, frame, avoid: list[str] = ()) -> tuple[float | None, bool]:
     """팩 이름 줄을 글자로 읽어 (고를 팩의 가로 위치(1920 기준), 피할 팩인지).
     피할 팩이 아닌 것 중 가장 왼쪽, 피할 팩만 보이면 그중 가장 왼쪽."""
@@ -301,7 +295,7 @@ def leftmost_pack_x(s: Screen, frame, avoid: list[str] = ()) -> tuple[float | No
         else:
             packs.append([ln])
     names = [" ".join(l.text for l in sorted(p, key=lambda l: l.cy)) for p in packs]
-    avoided = [_is_avoided(ocr.squash(n), avoid) for n in names]
+    avoided = [any(re.search(p, ocr.squash(n)) for p in avoid) for n in names]
     i = avoided.index(False) if False in avoided else 0
     log.info("테마팩: 팩 이름 %s → %s '%s'", names,
              "피할 팩을 뺀 가장 왼쪽" if any(avoided[:i]) else "가장 왼쪽", names[i])
@@ -365,7 +359,7 @@ def on_theme_pack(s: Screen) -> None:
 
     # 3) 지정 팩이 없거나 관측도 실패했으면 가장 왼쪽 팩
     if bx is None:
-        avoid = profile.avoid_packs.get(floor, [])
+        avoid = profile.avoid_packs
         bx, avoided = leftmost_pack_x(s, frame, avoid)
         for i in range(4):
             if bx is not None and not (avoided and i < 2):   # 피할 팩만 읽혔으면 다른 이름을 놓쳤는지 두 번 더 확인
@@ -376,7 +370,7 @@ def on_theme_pack(s: Screen) -> None:
             if again is not None:
                 bx, avoided = again, again_avoided
         if avoided:
-            log.info("테마팩: %d층 다른 팩이 없어 피할 팩을 고름", floor)
+            log.info("테마팩: %s층 다른 팩이 없어 피할 팩을 고름", floor)
     if bx is None:
         if not (current_difficulty(s, frame) or ocr_floor(frame, FLOOR_TITLE_BOX, s.scale, quiet=True)):
             return
