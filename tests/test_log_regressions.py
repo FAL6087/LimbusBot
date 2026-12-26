@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 
-from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation
+from bot import controls, diagnostics, events, fusion, fusion_ui, handlers, mapgraph, navigator, ocr, shop, theme, profiles, runner, situation, watchdog
 from bot.screen import Screen
 from bot.states import State
 from bot.imgio import imread_unicode
@@ -592,6 +592,23 @@ class LogRegression(unittest.TestCase):
                     self.assertFalse(r._recover(r.watchdog.check(now)))
                 press.assert_not_called()
                 self.assertNotIn("ESC", r.watchdog.plan(2))
+
+    def test_menu_opened_by_recovery_is_closed(self):
+        def line(text, x, y):
+            return ocr.Line(text, x - 40, y - 10, 80, 20)
+        menu = [line("던전 진행도", 960, 320), line("진행 현황", 700, 400), line("포기", 760, 653), line("계속", 960, 653)]
+        for lines, clicks in ((menu, 1), (menu[:3], 0), ([line("억압 작업", 1200, 400)], 0)):
+            r = runner.Runner.__new__(runner.Runner)
+            r.reset_state()
+            r.screen, r._state = self.s, State.EVENT
+            self.click.reset_mock()
+            with patch.object(situation, "read_lines", return_value=[]), patch.object(controls, "press") as press, \
+                    patch.object(ocr, "read", return_value=lines), patch.object(runner.time, "sleep"):
+                self.assertTrue(r._recover(watchdog.Alarm("WCH-201", "이벤트", 215, 2)))
+                press.assert_called_once_with("esc")
+            self.assertEqual(self.click.call_count, clicks)
+            if clicks:
+                self.assertEqual(self.click.call_args.args[1:3], (960, 653))
 
     def test_saved_frames(self):
         folder = Path("debug/sessions")

@@ -14,7 +14,7 @@ import time
 import keyboard
 
 import config
-from bot import codes, controls, diagnostics, fusion_ui, handlers, memory, ocr, shop, situation, states, theme, watchdog
+from bot import codes, controls, diagnostics, fusion_ui, handlers, memory, navigator, ocr, shop, situation, states, theme, watchdog
 from bot.handlers import HANDLERS, premove
 from bot.navigator import nav
 from bot.screen import Screen
@@ -312,6 +312,10 @@ class Runner:
             log.info("복구: ESC 누름")
             self.screen.focus()         # 키 입력은 활성 창으로 간다
             controls.press("esc")
+            # 닫을 창이 없던 화면에서는 ESC가 '던전 진행도' 메뉴를 연다. 그대로 두면 메뉴 글자를 선택지로 읽는다.
+            time.sleep(0.8)
+            if navigator.close_dialog(self.screen, self.screen.grab()):
+                log.info("복구: ESC로 열린 메뉴를 닫음")
             return True
         return False
 
