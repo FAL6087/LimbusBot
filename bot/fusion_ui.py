@@ -294,13 +294,13 @@ def _glowing(frame, it: Item, sc: float) -> bool:
     return bool(crop.size) and float(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).mean(axis=1).max()) > GLOW_EDGE
 
 
-def _visible_after_fuse(s: Screen, frame, view: int) -> tuple[np.ndarray, list[Item]]:
+def _visible_after_fuse(s: Screen, frame, view: int, skip_recipes: int = 0) -> tuple[np.ndarray, list[Item]]:
     """합성 직후의 (화면, 칸들). 재료 후보에 빛이 없고 연속 두 번 똑같이 읽힐 때까지 다시 본다.
 
     빛이 남아 있으면 두 번 다 똑같이 틀릴 수 있어 결과가 같은지만 봐서는 안 된다.
     끝까지 확인하지 못한 칸은 unsure 로 표시한다."""
     items = _visible(s, frame, view)
-    if any(it.recipe for it in items):
+    if sum(it.recipe for it in items) > skip_recipes:      # 이미 실패한 조합식만 남았으면 재료를 직접 고르므로 확인해야 함
         return frame, items                    # 조합식은 재료를 게임이 채우므로 배지를 볼 필요 없음
     early = GLOW_START - (time.time() - _fused_at)
     if early > 0:
@@ -413,7 +413,7 @@ def read_inventory(s: Screen, skip_recipes: int = 0) -> tuple[list[Item], list[I
         if _fused_at is None:
             seen_now = _visible(s, frame, view)
         else:
-            frame, seen_now = _visible_after_fuse(s, frame, view)
+            frame, seen_now = _visible_after_fuse(s, frame, view, skip_recipes)
         for it in seen_now:
             if it.recipe:
                 if view == -1:

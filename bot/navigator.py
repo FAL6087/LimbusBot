@@ -63,6 +63,21 @@ def still_on_map(s: Screen, frame) -> bool:
     return state == State.MAP or (state == State.UNKNOWN and situation.infer(s, frame) == State.MAP)
 
 
+def may_be_map(s: Screen, frame) -> bool:
+    """층 글자가 어두운 테마에서는 지도인데도 확인이 안 된다 (2026-12-25 20:31 '증오와 절망': 52초 정체).
+    다른 화면이라는 증거가 없고 열차가 보이면 지도일 수 있다. 클릭하려면 same_route 로 한 번 더 확인해야 한다."""
+    return (detect_state(s, frame) == State.UNKNOWN and situation.infer(s, frame) in (None, State.MAP)
+            and find_train(s, mapgraph._bright(frame)) is not None)
+
+
+def same_route(a, b) -> bool:
+    """두 화면에서 계산한 경로의 칸 위치가 같은지. 움직이는 배경에서는 같은 칸도 종류가 unknown/event 로 오가서 보지 않는다."""
+    if not (a and b and a.path and len(a.path) == len(b.path)):
+        return False
+    return all(abs(p.x - q.x) <= 6 and abs(p.y - q.y) <= 6
+               for p, q in ((a.nodes[i], b.nodes[j]) for i, j in zip(a.path, b.path)))
+
+
 def zoom_out(s: Screen, max_rounds: int = 8) -> None:
     """지도 위에서 휠을 내려 최대로 축소 (화면이 더 이상 안 바뀌면 끝)."""
     x, y = controls.to_screen(s.region, *MAP_CENTER[:2])
@@ -235,21 +250,34 @@ class Navigator:
     def _scan(self, s: Screen, floor: int | None) -> None:
         self.scans += 1
         frame = wait_still(s, max_wait=1.2)
-        if not still_on_map(s, frame):
+        if not still_on_map(s, frame) and not may_be_map(s, frame):
             self.scans -= 1
             return
         graph = None
         for attempt in range(3):
             zoom_out(s)
             frame = wait_still(s, max_wait=1.2)
-            if not still_on_map(s, frame):
+            sure = still_on_map(s, frame)
+            if not sure and not may_be_map(s, frame):
+                self.scans -= 1             # 계산하지 못했으므로 횟수에 넣지 않는다
                 return
             graph = mapgraph.analyze(s, frame)
+            if graph and graph.path and not sure:
+                time.sleep(0.3)
+                frame = s.grab()
+                again = mapgraph.analyze(s, frame) if still_on_map(s, frame) or may_be_map(s, frame) else None
+                if not same_route(graph, again):
+                    graph = None
+                    continue
+                log.info("층 글자를 못 읽었지만 같은 경로가 두 번 나와 지도로 봄")
             if graph and graph.path:
                 break
             if graph is None and mapgraph.find_train_in(s, mapgraph._bright(frame)):
                 codes.report("MAP-102", "%d번째", attempt + 1)
             time.sleep(0.5)
+        if not (graph and graph.path) and not sure:
+            self.scans -= 1                 # 지도인지 확실하지 않고 경로도 매번 다름 → 넘어가는 중일 수 있어 누르지 않는다
+            return
         if not (graph and graph.path):
             codes.report("MAP-204", "열차 %s", "보임" if graph else "안 보임")
             self._save(s, "map_fail")
@@ -270,7 +298,7 @@ class Navigator:
     # ---------------- 인접 탐색 ----------------
     def _adjacent(self, s: Screen) -> None:
         frame = wait_still(s, max_wait=1.2)
-        if not still_on_map(s, frame):
+        if not still_on_map(s, frame) and not may_be_map(s, frame):
             return
         fb = mapgraph._bright(frame)
         seen = find_train(s, fb)

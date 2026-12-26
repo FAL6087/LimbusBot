@@ -55,8 +55,8 @@ def _classify(d: np.ndarray) -> tuple[str | None, float]:
     return (best if best_v >= MIN_SCORE else None), best_v
 
 
-def read(frame: np.ndarray, box, scale: float = 1.0) -> int | None:
-    """box=(x1,y1,x2,y2) 프레임 픽셀. 못 읽으면 None."""
+def read(frame: np.ndarray, box, scale: float = 1.0, *, shapes_only: bool = False) -> int | None:
+    """box=(x1,y1,x2,y2) 프레임 픽셀. 못 읽으면 None. shapes_only: 느린 OCR로 다시 읽지 않는다."""
     from bot import ocr
     crop = crop_box(frame, box)
     if not crop.size:
@@ -65,6 +65,8 @@ def read(frame: np.ndarray, box, scale: float = 1.0) -> int | None:
     chars = [_classify(d)[0] for d in segs]
     if segs and all(chars):
         return int("".join(chars))
+    if shapes_only:
+        return None
     # 모르는 숫자가 섞임 → OCR (자릿수가 맞으면 그 자리만 OCR 글자로 채움)
     t = "".join(ch for l in ocr.read(frame, box, upscale=2.0) for ch in l.text if ch.isdecimal())
     if segs and len(t) == len(segs):

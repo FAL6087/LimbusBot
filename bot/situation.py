@@ -26,13 +26,20 @@ Line = tuple[str, float, float]      # (띄어쓰기 뺀 글자, 중심 x, 중�
 DENY_WORDS = ["구매", "결제", "광기", "루나시", "유료", "포기", "삭제", "초기화", "종료", "환불", "소모", "사용하시겠",
               "탈퇴", "양도", "분해", "판매", "합성", "강화", "교체"]
 BACK_BUTTONS = ["취소", "닫기"]                   # 줄 전체가 이 낱말일 때만 버튼으로 봄
+VICTORY_BOX = (1100, 0, 1920, 400)
+VICTORY_BUTTON_BOX = (1540, 800, 1840, 920)
 SAFE_BUTTONS = ["확인", "계속", "다음"]
 
 
 def read_lines(s: Screen, frame: np.ndarray) -> list[Line]:
     """화면 전체 글자 (약 0.3~0.5초)."""
     sc = s.scale
-    return [(ocr.squash(l.text), l.cx / sc, l.cy / sc) for l in ocr.read(frame, None, upscale=1.0)]
+    lines = [(ocr.squash(l.text), l.cx / sc, l.cy / sc) for l in ocr.read(frame, None, upscale=1.0)]
+    if _has(lines, "승리", box=VICTORY_BOX) and not any(t.endswith("확인") for t, _, _ in lines):
+        # 마지막 전투 승리 화면은 버튼 글자만 빠질 때가 있다 → 버튼 자리만 크게 다시 읽음
+        lines += [(ocr.squash(l.text), l.cx / sc, l.cy / sc)
+                  for l in ocr.read(frame, [v * sc for v in VICTORY_BUTTON_BOX], upscale=1.5)]
+    return lines
 
 
 def _has(lines: list[Line], *words: str, box: tuple[float, float, float, float] | None = None) -> bool:
@@ -71,8 +78,8 @@ def infer(s: Screen, frame: np.ndarray, lines: list[Line] | None = None) -> Stat
         return None
 
     # ---- 팝업 ----
-    if (_has(lines, "우수사원", box=(0, 0, 880, 360))
-            and _has(lines, "승리", box=(1100, 0, 1920, 400))
+    # 날리는 종이가 한쪽 글자를 가릴 수 있어 하나만 읽혀도 인정한다.
+    if ((_has(lines, "우수사원", box=(0, 0, 880, 360)) or _has(lines, "승리", box=VICTORY_BOX))
             and (button := safe_button(lines)) and button[0] == "확인"):
         return State.POPUP_CONFIRM
     if pass_level_button(lines) or resume_button(lines):
